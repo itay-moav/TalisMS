@@ -201,28 +201,91 @@ final class HTTPTest extends DoorTestCase
     /**
      * @return array<string, array{string}>
      */
-    public static function formContentTypes(): array
+    public static function urlencodedContentTypes(): array
     {
         return [
-            'urlencoded' => ['application/x-www-form-urlencoded; charset=UTF-8'],
-            'multipart' => ['multipart/form-data; boundary=x'],
+            'plain' => ['application/x-www-form-urlencoded'],
+            'with charset' => ['application/x-www-form-urlencoded; charset=UTF-8'],
             'upper case' => ['Application/X-WWW-Form-Urlencoded'],
         ];
     }
 
-    #[DataProvider('formContentTypes')]
-    public function testFormPostBodyIsNotDecoded(string $contentType): void
+    #[DataProvider('urlencodedContentTypes')]
+    public function testUrlencodedFormBodyStaysNull(string $contentType): void
     {
-        $_SERVER['REQUEST_URI'] = '/fix/ping/echo';
-        $_SERVER['CONTENT_TYPE'] = $contentType;
-        $door = $this->door();
-        $door->input = 'a=1&b=2';
+        $door = $this->doorWithBody($contentType, 'a=1&b=2');
+
+        $Response = $door->gogogo('');
+
+        self::assertSame(200, self::code($Response));
+        self::assertNull($door->seenBody);
+        self::assertSame(1, $door->readInputCalls);
+        $this->assertOnlyDebugLogged();
+    }
+
+    public function testMultipartFormBodyIsNotRead(): void
+    {
+        $door = $this->doorWithBody('Multipart/form-data; boundary=x', '{"a":1}');
 
         $Response = $door->gogogo('');
 
         self::assertSame(200, self::code($Response));
         self::assertNull($door->seenBody);
         self::assertSame(0, $door->readInputCalls);
+        $this->assertOnlyDebugLogged();
+    }
+
+    #[DataProvider('urlencodedContentTypes')]
+    public function testJsonObjectWithUrlencodedContentTypeIsDecoded(string $contentType): void
+    {
+        $door = $this->doorWithBody($contentType, " \n" . '{"params":{"a":1}}');
+
+        $Response = $door->gogogo('');
+
+        self::assertSame(200, self::code($Response));
+        self::assertEquals((object) ['params' => (object) ['a' => 1]], $door->seenBody);
+        self::assertSame(1, $door->readInputCalls);
+        self::assertSame(
+            ['JSON body sent with a form content type; the client should send application/json'],
+            $this->logged('info'),
+        );
+        self::assertSame([], $this->logged('warning'));
+    }
+
+    public function testBrokenJsonWithUrlencodedContentTypeIsNull(): void
+    {
+        $door = $this->doorWithBody('application/x-www-form-urlencoded', '{a=1');
+
+        $Response = $door->gogogo('');
+
+        self::assertSame(200, self::code($Response));
+        self::assertNull($door->seenBody);
+        $this->assertOnlyDebugLogged();
+    }
+
+    public function testJsonArrayWithUrlencodedContentTypeIsNull(): void
+    {
+        $door = $this->doorWithBody('application/x-www-form-urlencoded', '[1]');
+
+        $Response = $door->gogogo('');
+
+        self::assertSame(200, self::code($Response));
+        self::assertNull($door->seenBody);
+        $this->assertOnlyDebugLogged();
+    }
+
+    private function doorWithBody(string $contentType, string $input): RecordingHTTP
+    {
+        $_SERVER['REQUEST_URI'] = '/fix/ping/echo';
+        $_SERVER['CONTENT_TYPE'] = $contentType;
+        $door = $this->door();
+        $door->input = $input;
+        return $door;
+    }
+
+    private function assertOnlyDebugLogged(): void
+    {
+        self::assertSame(['debug'], array_values(array_unique(array_column($this->logger->calls, 'level'))));
     }
 
     public function testJsonContentTypeStillDecoded(): void

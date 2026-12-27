@@ -7,6 +7,7 @@ No old name was removed or changed. This release makes the move from v3 safer.
 ### New and changed
 
 - **Migration guide.** There is a new part, [Coming from v3](#coming-from-v3). The documented `grep` now also finds files that only use `Corwin`, `Context::resource()` or `$request_parts`.
+- **JSON sent with the form content type is read again.** `curl -d '{"a":1}'` sends `application/x-www-form-urlencoded`. 5.0.0 dropped such a body without a word. The `HTTP` and `Rest` doors now decode it when it is a JSON object, and log one `info` line. Real form posts do not change.
 
 ## v5.0.0
 
@@ -301,7 +302,7 @@ s/->get_param\(/->getParamNull(/g
 
 Check each of these in your app.
 
-- **Form bodies.** The `HTTP` and `Rest` doors do not JSON decode a body sent as `application/x-www-form-urlencoded` or `multipart/form-data`. The body is null and the data stays in `$_POST`, as in v4. Any other non-empty body that is not a JSON object now gives a 400 instead of a silent null body.
+- **Form bodies.** In v3 and v4 the `HTTP` and `Rest` doors read every body as JSON, whatever the content type was. Now a body sent as `multipart/form-data` or `application/x-www-form-urlencoded` is null and the data stays in `$_POST`. Since 5.1.0 there is one exception: a JSON object sent as `application/x-www-form-urlencoded`, which is what `curl -d '{"a":1}'` does, is still decoded (5.0.0 dropped it). Any other non-empty body that is not a JSON object now gives a 400 instead of a silent null body.
 - **CLI bodies.** The `Cli` door gives a 400 for a body that is not a JSON object (for example `{n:1}`) or is not valid base64 when the base64 flag is set.
 - **Cli exit code.** `Cli::gogogo()` returns `0` for a normal response and `1` for an error, a dependency failure, bad input or an exception. It never calls `exit()` itself. In v4 the script exited 0 unless an exception was thrown. If your entry script has `declare(strict_types=1)`, pass `isset($argv[3])` as the third argument, not the raw string.
 - **Daemon door.** `Daemon::gogogo()` takes the raw JSON of one message: `{"url": "/a/b/c", "params": {...}}`. There is no base64. The Request body is the whole message minus `url`, so it is `{"params": {...}}`, the same shape the Rest and Cli doors send. In v4 the body was only the `params` value, so API classes that read the daemon body must now read `->params`, as they do for Rest and Cli. The default emitter is `Renderers\Log`, not `Renderers\HTTP`.

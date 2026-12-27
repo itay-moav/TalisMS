@@ -57,11 +57,19 @@ Any other method is read.
 
 ## Form bodies (HTTP and Rest)
 
-When the Content-Type is `application/x-www-form-urlencoded` or
-`multipart/form-data`, the body is not JSON decoded. The Request body is
-empty and the form data stays in `$_POST` (see the
-`FormPostIntoGetOverride` filter). Any other non-empty body must be a JSON
-object, or the door answers with a 400.
+The Content-Type decides how the body is read:
+
+| Content-Type | Body | Request body |
+|---|---|---|
+| `multipart/form-data` | anything | empty; the input is not read |
+| `application/x-www-form-urlencoded` | a JSON object | the object, and one `info` log line |
+| `application/x-www-form-urlencoded` | anything else | empty, never a 400 |
+| any other, or none | a JSON object, or nothing | the object, or empty |
+| any other, or none | anything else | none; the door answers with a 400 |
+
+Form data stays in `$_POST` (see the `FormPostIntoGetOverride` filter).
+A JSON object with the urlencoded type is what `curl -d '{"a":1}'` sends.
+Clients should send `application/json`.
 
 ## Cli
 
