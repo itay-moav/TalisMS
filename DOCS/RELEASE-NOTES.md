@@ -13,6 +13,7 @@ No old name was removed or changed. This release makes the move from v3 safer.
 - **A chain that ends without a status is an error.** If the last link sends a `Response` and nothing set its status, the door logs one `error` with the class name of the link. The client gets a 500 with `"type": "error"`. In 5.0.0 it got a 500 with `"type": "response"` and nothing was logged. For the same reason `Cli::gogogo()` now returns 1 in this case, and `SpoolWorker` moves the file to `failed/` (it was `done/`). A link that writes its own output is not changed.
 - **Root URI hints.** A request outside the root URI logs one `info` line: `Request URI [..] is outside the root URI [..]`. Before, every route was a 404 and the log did not say why. A slash at the end of the root (`/api/`) is now ignored.
 - **Composer.** `ext-mbstring` is now required, because the code that builds responses uses it. `ext-pcntl` is suggested, for `SpoolWorker`. PHP 8.5.14 or later is required (5.0.0 took any 8.5).
+- **Dependencies.** The development tools are at their latest stable versions: phpunit 13.5.6, phpstan 2.4.1, phpstan-phpunit 2.1.11. The library itself still needs no other package.
 - **Door subclasses:** `aDoor::badInput()` has a new optional second parameter, `?\Throwable $e = null`. If you override `badInput()`, add it.
 
 ## v5.0.0
