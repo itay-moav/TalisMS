@@ -14,7 +14,7 @@ composer require director-moav/talis-ms
 
 - Upgrading from v3? Start with [Coming from v3](DOCS/RELEASE-NOTES.md#coming-from-v3).
 - Upgrading from v4? Read the [release notes](DOCS/RELEASE-NOTES.md). They have the rename tables, sed rules and behaviour changes.
-- Want to see it run? The [demo app](demo/README.md) serves one user CRUD resource through every door, with copy-paste commands.
+- Want to see it run? The [demo app](https://github.com/itay-moav/TalisMS/blob/master/demo/README.md) serves one user CRUD resource through every door, with copy-paste commands.
 
 ## Layout
 

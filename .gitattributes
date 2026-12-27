@@ -1,0 +1,13 @@
+# Not installed in the apps that use this library
+/.gitattributes     export-ignore
+/.github            export-ignore
+/.gitignore         export-ignore
+/CLAUDE.md          export-ignore
+/DOCS/superpowers   export-ignore
+/UPGRADING-*.md     export-ignore
+/bin                export-ignore
+/composer.lock      export-ignore
+/demo               export-ignore
+/phpstan.neon.dist  export-ignore
+/phpunit.xml.dist   export-ignore
+/tests              export-ignore
