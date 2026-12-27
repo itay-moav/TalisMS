@@ -6,7 +6,7 @@ and runs through a **chain of links**: filters first, then dependencies
 (validators), then your business-logic links. The last link renders the
 response. The same API classes work behind every door.
 
-v5 needs PHP 8.5 or later.
+v5 needs PHP 8.5.14 or later, with the `mbstring` extension.
 
 ```
 composer require director-moav/talis-ms

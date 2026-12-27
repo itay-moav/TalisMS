@@ -8,7 +8,11 @@
 		"middleware"
 	],
 	"require": {
-		"php": ">=8.5.14"
+		"php": ">=8.5.14",
+		"ext-mbstring": "*"
+	},
+	"suggest": {
+		"ext-pcntl": "Lets SpoolWorker finish the current file when it gets SIGTERM or SIGINT"
 	},
 	"autoload": {
 		"psr-4": {

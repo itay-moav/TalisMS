@@ -131,6 +131,68 @@ final class HTTPTest extends DoorTestCase
         self::assertSame('/api/x/y/z', $door->seenUri);
     }
 
+    public function testUriOutsideRootIsLogged(): void
+    {
+        $_SERVER['REQUEST_URI'] = '/api01/fix/ping/echo?a=1';
+
+        $Response = $this->door()->gogogo('/api');
+
+        self::assertSame(404, self::code($Response));
+        self::assertSame(
+            ['Request URI [/api01/fix/ping/echo?a=1] is outside the root URI [/api]'],
+            $this->logged('info'),
+        );
+        self::assertSame([], $this->logged('warning'));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function rootsWithTrailingSlash(): array
+    {
+        return [
+            'one slash' => ['/api/', '/api/fix/ping/echo'],
+            'more slashes' => ['/api//', '/api/fix/ping/echo'],
+            'only a slash' => ['/', '/fix/ping/echo'],
+        ];
+    }
+
+    #[DataProvider('rootsWithTrailingSlash')]
+    public function testRootUriTrailingSlashIsIgnored(string $root, string $uri): void
+    {
+        $_SERVER['REQUEST_URI'] = $uri;
+        $door = $this->door();
+
+        $Response = $door->gogogo($root);
+
+        self::assertSame(200, self::code($Response));
+        self::assertSame('/fix/ping/echo', $door->seenUri);
+        self::assertSame([], $this->logged('info'));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function rootsThatMatchOrAreEmpty(): array
+    {
+        return [
+            'root and route' => ['/api', '/api/fix/ping/echo'],
+            'root alone' => ['/api', '/api'],
+            'root and query string' => ['/api', '/api?a=1'],
+            'no root' => ['', '/fix/ping/echo'],
+        ];
+    }
+
+    #[DataProvider('rootsThatMatchOrAreEmpty')]
+    public function testNoLogLineWhenRootMatchesOrIsEmpty(string $root, string $uri): void
+    {
+        $_SERVER['REQUEST_URI'] = $uri;
+
+        $this->door()->gogogo($root);
+
+        self::assertSame([], $this->logged('info'));
+    }
+
     public function testRootUriOnlyAtStart(): void
     {
         $_SERVER['REQUEST_URI'] = '/x/api/y/z';

@@ -44,8 +44,10 @@ quiet and read the returned `Response`.
 ```
 
 The argument is the folder the door is served from (`''` for the domain
-root). It is cut from the start of the request URI; a URI that does not
-start with it is used as is. The path must hold the three route parts,
+root). A slash at its end is ignored. It is cut from the start of the
+request URI when it is a whole path part: `/api` is cut from `/api/x`, not
+from `/api01/x`. A URI outside the root is used as is, which usually ends
+as a 404, and an `info` log line says so. The path must hold the three route parts,
 for example `/event/repeat/read`.
 
 `new HTTP($emitter, showExceptions: true)` puts the exception text and

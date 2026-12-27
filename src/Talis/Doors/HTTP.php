@@ -28,6 +28,7 @@ class HTTP extends aDoor
     /**
      * The sub folder the door is served from, e.g. '/talisroot' for
      * example.com/talisroot. '' when served from the domain root.
+     * Never ends with a slash.
      */
     protected string $rootUri = '';
 
@@ -42,8 +43,8 @@ class HTTP extends aDoor
     public function gogogo(string $rootUri): Response
     {
         TalisMain::logger()->debug('Request log starts here');
-        $this->rootUri = $rootUri;
-        TalisMain::logger()->debug("Root URI [{$rootUri}]");
+        $this->rootUri = rtrim($rootUri, '/');
+        TalisMain::logger()->debug("Root URI [{$this->rootUri}]");
 
         $requestParts = $this->getUriFromServer();
         try {
@@ -57,14 +58,20 @@ class HTTP extends aDoor
     /**
      * Strips the root URI and splits the path. The root is stripped only when
      * it is a whole path part: '/api' strips '/api/x' but not '/apiary/x'.
+     * A URI outside the root is used as is.
      *
      * @return list<string>
      */
     protected function getUriFromServer(): array
     {
         $uri = $this->serverValue('REQUEST_URI', '/');
-        if ($this->rootUri !== '' && $this->startsWithRoot($uri)) {
-            $uri = substr($uri, strlen($this->rootUri));
+        if ($this->rootUri !== '') {
+            if ($this->startsWithRoot($uri)) {
+                $uri = substr($uri, strlen($this->rootUri));
+            } else {
+                // Only info: scanners send such requests all day.
+                TalisMain::logger()->info("Request URI [{$uri}] is outside the root URI [{$this->rootUri}]", false);
+            }
         }
         $this->fullUri = $uri;
         return $this->uriParts($uri);

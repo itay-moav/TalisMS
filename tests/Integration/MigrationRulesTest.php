@@ -70,6 +70,15 @@ final class MigrationRulesTest extends TestCase
             PHP, $new);
     }
 
+    public function testRequestPartsRuleForRouterClasses(): void
+    {
+        $code = '[$a] = $this->request_parts; $request_parts = $this->request_parts_count;';
+
+        $new = $this->sed($code, self::textRules('request_parts'));
+
+        self::assertSame('[$a] = $this->requestParts; $request_parts = $this->request_parts_count;', $new);
+    }
+
     public function testDocumentedGrepFindsV3OnlyFiles(): void
     {
         self::assertSame(1, preg_match("/^grep -rlE '([^']+)'/m", self::notes(), $match));

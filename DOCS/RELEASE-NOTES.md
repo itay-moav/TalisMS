@@ -11,6 +11,8 @@ No old name was removed or changed. This release makes the move from v3 safer.
 - **A missing or bad param is logged with its trace.** When a `ParamNotFound` or `InvalidParam` ends the chain, the doors log the exception itself, in one `warning` with `full_stack` true. Before, the log had only the text `Param [x] not found`, so a wrong param name in your own code could not be found. The answer to the client does not change.
 - **Bad bytes in a message no longer turn a 400 into a 500.** `Response::setMessage()` now scrubs invalid UTF-8. Before, `?id=%FF` on an endpoint with `GetFieldUInt` gave a 500 and a `fatal` log entry, so anyone could fill your log with fatals. Payloads are still never changed.
 - **A chain that ends without a status is an error.** If the last link sends a `Response` and nothing set its status, the door logs one `error` with the class name of the link. The client gets a 500 with `"type": "error"`. In 5.0.0 it got a 500 with `"type": "response"` and nothing was logged. For the same reason `Cli::gogogo()` now returns 1 in this case, and `SpoolWorker` moves the file to `failed/` (it was `done/`). A link that writes its own output is not changed.
+- **Root URI hints.** A request outside the root URI logs one `info` line: `Request URI [..] is outside the root URI [..]`. Before, every route was a 404 and the log did not say why. A slash at the end of the root (`/api/`) is now ignored.
+- **Composer.** `ext-mbstring` is now required, because the code that builds responses uses it. `ext-pcntl` is suggested, for `SpoolWorker`. PHP 8.5.14 or later is required (5.0.0 took any 8.5).
 - **Door subclasses:** `aDoor::badInput()` has a new optional second parameter, `?\Throwable $e = null`. If you override `badInput()`, add it.
 
 ## v5.0.0
@@ -110,7 +112,7 @@ Do not stay on ZimLogger 1 or 2. If your own code uses ZimLogger, follow its [up
 
 ### Before you upgrade
 
-- Your app must run on PHP 8.5 or later.
+- Your app must run on PHP 8.5.14 or later, with `mbstring`.
 - Change your Composer pin to `"director-moav/talis-ms": "^5.1"` and run `composer update director-moav/talis-ms`.
 - The library is now loaded with PSR-4 (`Talis\` → `src/Talis/`). If your app added Talis's `src/` to `include_path` to load it, you can drop that.
 - Work on a branch. Run the sed rules, then your own phpstan and tests, then read the behaviour changes and check each one in your code.
@@ -182,7 +184,7 @@ The `a` prefix on abstract classes, the `i` prefix on interfaces, the `CodeNNN` 
 | `HTTP::$full_uri` | `HTTP::$fullUri` | door subclasses only |
 | `HTTP::$root_uri` | `HTTP::$rootUri` | door subclasses only |
 | `aRouter::$request_parts` | `aRouter::$requestParts` | custom routers only |
-| `aRouter::$route` `['route', 'classname']` | `DefaultRouter::$route` `['file', 'className']` | moved to `DefaultRouter`, keys renamed |
+| `aRouter::$route` `['route', 'classname']` | `DefaultRouter::$route` `['file', 'className']` | moved to `DefaultRouter`, keys renamed; see "Custom routers" below the sed rules |
 
 #### Parameter names
 
@@ -273,7 +275,13 @@ s/->full_uri([^A-Za-z0-9_]|$)/->fullUri\1/g
 s/->root_uri([^A-Za-z0-9_]|$)/->rootUri\1/g
 ```
 
-Do not rename `$request_parts` with sed. Only the property on a custom router changes; local variables with that name are fine as they are.
+Custom routers. The property `$request_parts` is now `$requestParts`. Run this rule only on your router classes; local variables with the old name are fine as they are:
+
+```text
+s/\$this->request_parts([^A-Za-z0-9_]|$)/$this->requestParts\1/g
+```
+
+`aRouter` no longer has a `$route` property. A router that extends `aRouter` and uses `$this->route` must declare it, for example `private array $route = [];`. Without that, PHP reports a deprecated dynamic property on every request.
 
 The CLI entry script. `Cli::gogogo()` now returns the exit code, so pass it to `exit()`. Without this change the script still runs, but always exits 0:
 
@@ -318,14 +326,15 @@ Check each of these in your app.
 - **Array GET params.** `getParamNull()`, `getParamDefault()`, `getParamExists()` and `getParamOrFail()` throw `\Talis\Exception\InvalidParam` when the value is an array or object (for example `?id[]=1`). Scalars are cast to string. The doors turn an uncaught `InvalidParam` into a 400. `getAllGetParams()` returns the values as they are (`array<array-key, mixed>`).
 - **`getBodyParamExists()`** throws `ParamNotFound` for a missing key (v4 returned null with a warning). A key that is present with a null value still returns null.
 - **`getBodyParams()`** casts a JSON array `params` to a `stdClass` (v4 threw a `TypeError`). A scalar `params` value throws `InvalidParam`.
-- **`getPayload()`.** Only a null payload becomes a new `stdClass`. A falsy payload (`''`, `0`, `false`, `[]`) is returned as set. Code that calls `getPayload()->x` after setting a falsy payload must change.
+- **`getPayload()`.** Only a null payload becomes a new `stdClass`. A falsy payload (`''`, `0`, `false`, `[]`) is returned as set. Code that calls `getPayload()->x` after setting a falsy payload must change. In the JSON, `setPayload([])` now sends `[]`; it was `{}`.
 - **`ResponseType`.** `getResponseType()` returns the enum. Compare with `=== ResponseType::Error`; use `->value` for the string. The JSON body still says `"type": "error"`.
 - **`bailOut()`** returns `aChainLink` (was `aError`) and takes any `aChainLink&iRenderable`, so you can bail out with `DoneSuccessful` too. A good replacement for `$this->chain_container->clear(); return (new DoneSuccessfull(...))->process();` is `return $this->bailOut(new \Talis\Chain\DoneSuccessful($this->Request, $this->Response));`.
 - **`nextLinkInChain()`** on `TalisMain` returns `aChainLink&iRenderable`. It throws `\Talis\Exception\LastLinkNotRenderable` if the last link cannot render (v4 had a `TypeError`).
 - **Bad chain entries** throw `\Talis\Exception\InvalidChainEntry` (an entry that is not a callable or an `aChainLink` class, an abstract class, or a missing or non-string link param).
 - **Routes.** `DefaultRouter` checks the first three URL segments against `^[A-Za-z0-9_]+$`. A segment with `-`, `.`, `%` and so on is now a 404. The extra key/value segments after them are not checked. The loaded class must extend `aChainLink`, or the route is a 404.
-- **Root URI.** `HTTP` and `Rest` strip the root URI only when it is a whole path part: with root `/api`, `/api` and `/api/x/y/z` are stripped, but `/apiary/x/y` is left as is (and ends as a 404). v4 stripped any matching prefix.
+- **Root URI.** `HTTP` and `Rest` strip the root URI only when it is a whole path part: with root `/api`, `/api` and `/api/x/y/z` are stripped, but `/apiary/x/y` is left as is (and ends as a 404). v3 and v4 cut the URI at the first place where the root appears. So an app with root `/api` and addresses like `/api01/x/y/z` worked by accident. Now every route of such an app is a 404: pass the real root, `/api01`. Since 5.1.0 a slash at the end of the root is ignored, and a request outside the root logs an `info` line.
 - **Filters.** `AddGetQueryStringOverriding` and `FormPostIntoGetOverride` merge with `array_replace`, so numeric keys and array values are kept. The superglobal still wins.
+- **`DefaultValueGet`** keeps a value of `'0'`. Before, it was replaced by the default. Only a missing value or `''` gets the default.
 - **`CLIOnly`** passes for any CLI SAPI, not only `./lord_commander`.
 - **`registeredInitFunc`** must be a `\Closure` or null. A string or array callable must become a closure, for example `foo(...)`.
 - **`Context`** stores falsy values (0, '', false, null).
@@ -336,6 +345,7 @@ Check each of these in your app.
 - **`Code403`** text is `Forbidden` (was `Forbbiden`). `Code200` keeps `Oook`.
 - **`Renderers\HTTP`** sends every header (v4 dropped one when merging two lists). Its constructor takes an optional `?\Closure $sendHeader`, for tests.
 - **`Request::__unserialize()`** only allows `stdClass` objects in the stored body.
+- **Stored requests.** A `Request` that was serialized by v3 or v4 cannot be read by v5: `unserialize()` throws `UnexpectedValueException`. Empty such queues before you release.
 
 ### phpstan
 
