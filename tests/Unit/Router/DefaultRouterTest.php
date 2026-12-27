@@ -31,7 +31,7 @@ final class DefaultRouterTest extends TestCase
         $router = new DefaultRouter(['', 'a', 'b'], []);
 
         $this->expectException(BadUri::class);
-        $this->expectExceptionMessage('/a/b');
+        $this->expectExceptionMessageIsOrContains('/a/b');
         $router->generateRoute();
     }
 
@@ -83,7 +83,7 @@ final class DefaultRouterTest extends TestCase
         $router->generateRoute();
 
         $this->expectException(BadUri::class);
-        $this->expectExceptionMessage('/api/Ab_1/c/D9.php');
+        $this->expectExceptionMessageIsOrContains('/api/Ab_1/c/D9.php');
         $router->getChainHead(new Request('/x'), new Response());
     }
 
@@ -163,7 +163,7 @@ final class DefaultRouterTest extends TestCase
         $router->generateRoute();
 
         $this->expectException(BadUri::class);
-        $this->expectExceptionMessage('/api/fix/ping/missing.php');
+        $this->expectExceptionMessageIsOrContains('/api/fix/ping/missing.php');
         $router->getChainHead(new Request('/x'), new Response());
     }
 
@@ -173,7 +173,7 @@ final class DefaultRouterTest extends TestCase
         $router->generateRoute();
 
         $this->expectException(BadUri::class);
-        $this->expectExceptionMessage('Api\\fixpingnoclass');
+        $this->expectExceptionMessageIsOrContains('Api\\fixpingnoclass');
         $router->getChainHead(new Request('/x'), new Response());
     }
 
@@ -183,7 +183,7 @@ final class DefaultRouterTest extends TestCase
         $router->generateRoute();
 
         $this->expectException(BadUri::class);
-        $this->expectExceptionMessage('Api\\fixpingnotlink');
+        $this->expectExceptionMessageIsOrContains('Api\\fixpingnotlink');
         $router->getChainHead(new Request('/x'), new Response());
     }
 

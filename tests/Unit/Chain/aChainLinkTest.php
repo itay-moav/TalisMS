@@ -317,7 +317,7 @@ final class aChainLinkTest extends TestCase
         $head = $this->headWith([[aChainLink::class, []]]);
 
         $this->expectException(InvalidChainEntry::class);
-        $this->expectExceptionMessage('abstract');
+        $this->expectExceptionMessageIsOrContains('abstract');
         $head->nextLinkInChain();
     }
 
@@ -334,7 +334,7 @@ final class aChainLinkTest extends TestCase
         $head = $this->headWith([['NotAClass', []]]);
 
         $this->expectException(InvalidChainEntry::class);
-        $this->expectExceptionMessage('NotAClass');
+        $this->expectExceptionMessageIsOrContains('NotAClass');
         $head->nextLinkInChain();
     }
 
@@ -343,7 +343,7 @@ final class aChainLinkTest extends TestCase
         $head = $this->headWith([[42, []]]);
 
         $this->expectException(InvalidChainEntry::class);
-        $this->expectExceptionMessage('int');
+        $this->expectExceptionMessageIsOrContains('int');
         $head->nextLinkInChain();
     }
 
@@ -360,7 +360,7 @@ final class aChainLinkTest extends TestCase
         $link = new ProbeLink($this->Request, $this->Response);
 
         $this->expectException(InvalidChainEntry::class);
-        $this->expectExceptionMessage('Param [field] for [' . ProbeLink::class . '] is missing or not a string');
+        $this->expectExceptionMessageIsOrContains('Param [field] for [' . ProbeLink::class . '] is missing or not a string');
         $link->readParamString('field');
     }
 

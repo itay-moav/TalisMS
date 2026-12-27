@@ -423,7 +423,7 @@ final class DemoThroughEveryDoorTest extends TestCase
 
         self::assertIsString($raw);
 
-        return ['status' => (int) $status, 'raw' => $raw];
+        return ['status' => $status, 'raw' => $raw];
     }
 
     /**
@@ -502,7 +502,7 @@ final class DemoThroughEveryDoorTest extends TestCase
         );
         putenv('TALIS_DEMO_VAR');
 
-        if ($process === false) {
+        if ($process === false || !isset($pipes[0], $pipes[1], $pipes[2])) {
             throw new \RuntimeException('Could not start process: ' . implode(' ', $command));
         }
 
@@ -548,7 +548,7 @@ final class DemoThroughEveryDoorTest extends TestCase
         }
         $status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 
-        return ['status' => (int) $status, 'headers' => $headerLines];
+        return ['status' => $status, 'headers' => $headerLines];
     }
 
     private function freshTempDir(string $label): string

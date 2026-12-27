@@ -47,7 +47,8 @@ final class UserApiTest extends TestCase
             self::$tempVar = sys_get_temp_dir() . '/talis-demo-api-' . bin2hex(random_bytes(6));
             putenv('TALIS_DEMO_VAR=' . self::$tempVar);
         }
-        require_once __DIR__ . '/../../../demo/config/bootstrap.php';
+        // Not require_once: another test may have loaded it, and then the statics below are already reset.
+        require __DIR__ . '/../../../demo/config/bootstrap.php';
 
         // Keep what the bootstrap set; other tests reset these statics.
         self::$appPath = TalisMain::$appPath;

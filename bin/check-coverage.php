@@ -40,7 +40,7 @@ function run(array $argv): int
         return 1;
     }
 
-    $metrics = $xml->project->metrics;
+    $metrics = $xml->project?->metrics;
 
     if ($metrics === null || count($metrics) === 0) {
         fwrite(STDERR, "No project metrics found in clover file: {$cloverPath}\n");
@@ -63,6 +63,6 @@ function run(array $argv): int
 }
 
 /** @var list<string> $cliArgv */
-$cliArgv = $_SERVER['argv'];
+$cliArgv = $_SERVER['argv'] ?? [];
 
 exit(run($cliArgv));

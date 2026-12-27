@@ -21,11 +21,7 @@ class Context
      */
     public function get(string $name, mixed $default = null): mixed
     {
-        if (!$this->has($name)) {
-            return $default;
-        }
-
-        return $this->resources[$name];
+        return array_key_exists($name, $this->resources) ? $this->resources[$name] : $default;
     }
 
     /**

@@ -27,11 +27,11 @@ final class iLoggerTest extends TestCase
 
         self::assertSame(['debug', 'info', 'warning', 'error', 'fatal'], array_keys($byName));
 
-        $this->assertSingleParam($byName['debug'], 'inp', 'mixed');
-        $this->assertTwoParams($byName['info'], 'inp', 'mixed', 'full_stack', 'bool');
-        $this->assertTwoParams($byName['warning'], 'inp', 'mixed', 'full_stack', 'bool');
-        $this->assertTwoParams($byName['error'], 'inp', 'mixed', 'full_stack', 'bool');
-        $this->assertTwoParams($byName['fatal'], 'inp', 'mixed', 'full_stack', 'bool');
+        $this->assertSingleParam($interface->getMethod('debug'), 'inp', 'mixed');
+        $this->assertTwoParams($interface->getMethod('info'), 'inp', 'mixed', 'full_stack', 'bool');
+        $this->assertTwoParams($interface->getMethod('warning'), 'inp', 'mixed', 'full_stack', 'bool');
+        $this->assertTwoParams($interface->getMethod('error'), 'inp', 'mixed', 'full_stack', 'bool');
+        $this->assertTwoParams($interface->getMethod('fatal'), 'inp', 'mixed', 'full_stack', 'bool');
 
         foreach ($byName as $method) {
             $returnType = $method->getReturnType();

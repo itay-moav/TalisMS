@@ -467,7 +467,7 @@ final class HTTPTest extends DoorTestCase
 
         self::assertSame(400, self::code($Response));
         self::assertSame(ResponseType::Dependency, $Response->getResponseType());
-        self::assertSame('HTTP/1.1 400 Bad Request', $headers[0]);
+        self::assertSame('HTTP/1.1 400 Bad Request', $headers[0] ?? null);
         self::assertJson($output);
         self::assertSame([], $this->logged('fatal'));
     }
@@ -479,7 +479,7 @@ final class HTTPTest extends DoorTestCase
         [$Response, $headers, $output] = $this->sendForReal();
 
         self::assertSame(400, self::code($Response));
-        self::assertSame('HTTP/1.1 400 Bad Request', $headers[0]);
+        self::assertSame('HTTP/1.1 400 Bad Request', $headers[0] ?? null);
         self::assertJson($output);
         self::assertSame([], $this->logged('fatal'));
     }

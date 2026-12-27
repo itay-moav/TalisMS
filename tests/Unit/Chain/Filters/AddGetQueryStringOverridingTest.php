@@ -60,7 +60,7 @@ final class AddGetQueryStringOverridingTest extends TestCase
 
         $filter->nextLinkInChain();
 
-        self::assertSame(['1'], ProbeLink::$last?->request()->getAllGetParams()['a']);
+        self::assertSame(['1'], ProbeLink::$last?->request()->getAllGetParams()['a'] ?? null);
     }
 
     public function testNumericKeysKept(): void
@@ -71,6 +71,6 @@ final class AddGetQueryStringOverridingTest extends TestCase
 
         $filter->nextLinkInChain();
 
-        self::assertSame('zero', ProbeLink::$last?->request()->getAllGetParams()[0]);
+        self::assertSame('zero', ProbeLink::$last?->request()->getAllGetParams()[0] ?? null);
     }
 }

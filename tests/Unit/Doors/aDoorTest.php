@@ -280,7 +280,7 @@ final class aDoorTest extends DoorTestCase
     public function testDecodeJsonObjectArrayThrows(string $raw): void
     {
         $this->expectException(\UnexpectedValueException::class);
-        $this->expectExceptionMessage('Request body must be a JSON object');
+        $this->expectExceptionMessageIsOrContains('Request body must be a JSON object');
         $this->door()->callDecodeJsonObject($raw);
     }
 }

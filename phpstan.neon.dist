@@ -1,5 +1,9 @@
 includes:
+    - phar://phpstan.phar/conf/bleedingEdge.neon
     - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
 
 parameters:
     level: max
@@ -7,8 +11,30 @@ parameters:
         - src
         - tests
         - demo
+        - bin
+        # No .php extension, so it must be listed by name.
+        - demo/doors/cli/lord_commander
     # Defines the demo constants (DEMO_ROOT, DEMO_VAR) so phpstan knows them.
     bootstrapFiles:
         - demo/config/config.php
     # Enforces the "#[\Override] on every override" rule.
     checkMissingOverrideMethodAttribute: true
+    # Checks that level max leaves off.
+    checkBenevolentUnionTypes: true
+    checkImplicitMixed: true
+    checkStrictPrintfPlaceholderTypes: true
+    checkTooWideParameterOutInProtectedAndPublicMethods: true
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkTooWideThrowTypesInProtectedAndPublicMethods: true
+    reportAlwaysTrueInLastCondition: true
+    reportAnyTypeWideningInVarTag: true
+    reportPossiblyNonexistentConstantArrayOffset: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    strictRules:
+        # TransformParam compares loosely on purpose: JSON may give 1 where the config has '1'.
+        disallowedLooseComparison: false
+        # Style only; "glob() ?: []" is the short way to handle false.
+        disallowedShortTernary: false
+    exceptions:
+        check:
+            tooWideThrowType: true

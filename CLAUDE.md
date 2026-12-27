@@ -11,7 +11,7 @@ TalisMS v5 is a small PHP 8.5+ API / middleware-style framework. The library liv
 ```bash
 composer install
 composer test                                   # all tests (Unit + Integration suites)
-composer stan                                   # phpstan level max over src, tests, demo; must say [OK] No errors
+composer stan                                   # phpstan level max + strict rules over src, tests, demo, bin; must say [OK] No errors
 composer coverage                               # tests with pcov coverage; fails if src/ line coverage < 100%
 vendor/bin/phpunit tests/Unit                   # one suite
 vendor/bin/phpunit --filter testName            # a single test
@@ -58,7 +58,8 @@ To stop with an error (or any renderable link) from inside a link, `return $this
 
 - PHP 8.5 only. Every PHP file, including extension-less scripts like `demo/doors/cli/lord_commander`, starts with `declare(strict_types=1);`.
 - Native types on every property, parameter and return. `#[\Override]` on every override and interface method.
-- phpstan level `max` on `src`, `tests`, `demo`. No `ignoreErrors`, no baseline, no `@phpstan-ignore`.
+- phpstan level `max`, bleeding edge and the strict, deprecation and phpunit rules on `src`, `tests`, `demo`, `bin`. A PHP file without a `.php` extension must be listed by name in `phpstan.neon.dist`. No `ignoreErrors`, no baseline, no `@phpstan-ignore`.
+- Tests run in random order and must not depend on each other. To replay a failed order: `vendor/bin/phpunit --random-seed=N`. A skipped test fails the build.
 - 100% line coverage of `src/`. Prefer small overridable seams (`readInput()`, `sendHeader()`, an injected emitter) to `@codeCoverageIgnore`. Any ignore is listed with its reason in `tests/README.md`.
 - **Logging only through `\Talis\TalisMain::logger()->debug/info/warning/error/fatal(...)`.** No global `dbg()`/`info()`/`error()` helpers anywhere. `TalisMain::logger()` falls back to `NullLogger`. Tests use `TalisMain::setLogger(new SpyLogger())` and reset to `NullLogger` in tearDown.
 - `iLogger` keeps its exact methods: `debug(mixed $inp): void` and `info|warning|error|fatal(mixed $inp, bool $full_stack): void`.

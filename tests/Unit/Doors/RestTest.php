@@ -56,7 +56,7 @@ final class RestTest extends DoorTestCase
 
         $door->gogogo('');
 
-        self::assertSame('read', $door->seenParts[3]);
+        self::assertSame('read', $door->seenParts[3] ?? null);
     }
 
     public function testActionInsertedAsThirdSegment(): void

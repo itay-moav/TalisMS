@@ -250,7 +250,7 @@ final class TalisMainTest extends TestCase
         };
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('init failed');
+        $this->expectExceptionMessageIsOrContains('init failed');
         (new TalisMain())->begin(self::parts(self::GOOD_URI), null, self::GOOD_URI);
     }
 
@@ -260,7 +260,7 @@ final class TalisMainTest extends TestCase
         $main = (new TalisMain())->begin(self::parts('/fix/ping/plain'), null, '/fix/ping/plain');
 
         $this->expectException(LastLinkNotRenderable::class);
-        $this->expectExceptionMessage('Api\\FixPingPlain');
+        $this->expectExceptionMessageIsOrContains('Api\\FixPingPlain');
         $main->nextLinkInChain();
     }
 }

@@ -4,21 +4,33 @@ declare(strict_types=1);
 
 namespace Talis\Tests\Unit\Message;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Talis\Message\ResponseType;
 
 final class ResponseTypeTest extends TestCase
 {
-    public function testCaseValues(): void
+    /**
+     * @return array<string, array{ResponseType, string}>
+     */
+    public static function cases(): array
     {
-        self::assertEquals('response', ResponseType::Response->value);
-        self::assertEquals('dependency', ResponseType::Dependency->value);
-        self::assertEquals('error', ResponseType::Error->value);
+        return [
+            'response' => [ResponseType::Response, 'response'],
+            'dependency' => [ResponseType::Dependency, 'dependency'],
+            'error' => [ResponseType::Error, 'error'],
+        ];
     }
 
-    public function testCasesCount(): void
+    #[DataProvider('cases')]
+    public function testCaseValues(ResponseType $case, string $value): void
     {
-        self::assertEquals(3, count(ResponseType::cases()));
+        self::assertSame($value, $case->value);
+    }
+
+    public function testNoOtherCases(): void
+    {
+        self::assertSame(array_column(self::cases(), 0), ResponseType::cases());
     }
 
     public function testFromString(): void

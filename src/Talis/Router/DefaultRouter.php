@@ -53,10 +53,9 @@ class DefaultRouter extends aRouter
     #[\Override]
     public function generateQuery(): array
     {
-        $count = count($this->requestParts);
         $params = [];
-        for ($i = 4; $i < $count; $i += 2) {
-            $params[$this->requestParts[$i]] = $this->requestParts[$i + 1] ?? '';
+        foreach (array_chunk(array_slice($this->requestParts, 4), 2) as $pair) {
+            $params[$pair[0]] = $pair[1] ?? '';
         }
 
         if ($this->getParams !== []) {

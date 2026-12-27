@@ -63,6 +63,6 @@ final class BodyParamsFieldExistTest extends TestCase
         self::assertSame(ResponseType::Dependency, $emitted->getResponseType());
         self::assertSame('Missing param [email] in request body->params', $emitted->getMessage());
         $warnings = array_filter($logger->calls, static fn (array $c): bool => $c['level'] === 'warning');
-        self::assertNotEmpty($warnings);
+        self::assertNotSame([], $warnings);
     }
 }

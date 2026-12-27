@@ -43,7 +43,7 @@ final class ChainContainerTest extends TestCase
     public function testPopOnEmptyThrows(): void
     {
         $this->expectException(\UnderflowException::class);
-        $this->expectExceptionMessage('Chain container is empty');
+        $this->expectExceptionMessageIsOrContains('Chain container is empty');
         (new ChainContainer())->pop();
     }
 

@@ -29,7 +29,7 @@ final class DefaultValueGetTest extends TestCase
 
         $params = ProbeLink::$last?->request()->getAllGetParams() ?? [];
         /** @var string $value */
-        $value = $params[$field];
+        $value = $params[$field] ?? null;
         return $value;
     }
 
