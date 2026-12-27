@@ -1,5 +1,13 @@
 # TalisMS release notes
 
+## v5.1.0
+
+No old name was removed or changed. This release makes the move from v3 safer.
+
+### New and changed
+
+- **Migration guide.** There is a new part, [Coming from v3](#coming-from-v3). The documented `grep` now also finds files that only use `Corwin`, `Context::resource()` or `$request_parts`.
+
 ## v5.0.0
 
 ### Summary
@@ -11,14 +19,99 @@ v5 is a rewrite of the library for PHP 8.5 and up. Nothing older is supported.
 - phpstan runs at level `max` with no ignores. Tests cover 100% of the lines in `src/`.
 - It is a clean break: old names are gone. There are no deprecation shims, aliases or wrappers. Use the tables and sed rules below to move your app.
 
+### Coming from v3
+
+You can move from v3 straight to v5. v3 uses the same old names as v4, except for the main class, so do these steps first and then follow the rest of this guide.
+
+**1. Rename the main class, before you run the other sed rules.** `\Talis\Corwin` became `\Talis\TalisMain` in 4.1.0. The other rules look for `TalisMain::`, so they miss every `Corwin::` that is still there. Save this rule as `talis-v3.sed`:
+
+```text
+s/(^|[^A-Za-z0-9_])Talis\\Corwin([^A-Za-z0-9_]|$)/\1Talis\\TalisMain\2/g
+```
+
+```
+grep -rl 'Talis\\Corwin' --include='*.php' . | xargs sed -E -i.bak -f talis-v3.sed
+```
+
+Do not rename a bare `Corwin`: your app can have its own class with that name. If a file has `use Talis\Corwin;`, the rule changes that line only. Change the `Corwin::` calls in that file by hand, before you run the other rules.
+
+**2. Run the rules in "sed rules" below.** Take all the blocks marked `sed`. Blocks marked `text` are not safe on every file; read what is written next to them.
+
+**3. Replace `Context::resource()`.** It was a getter and a setter in one. After step 2, run these two rules and read every changed line:
+
+```text
+s/context->resource\(([^,()]+)\)/context->get(\1)/g
+s/context->resource\(([^,()]+),/context->set(\1,/g
+```
+
+- They do not match a name that comes from a function call. Change those by hand; `grep -rn -- '->resource(' .` finds them.
+- `set()` returns nothing. `resource($name, $value)` returned the value.
+- `resource($name, $value)` ignored a falsy value. `set()` stores it.
+
+**4. Set a logger, or you get no logs.** v3 wrote to ZimLogger by itself. v5 does not know ZimLogger: without `TalisMain::setLogger()` it runs fine and logs nothing. Your app needs an `iLogger` adapter. This one is for ZimLogger v3.0.0, the only version we support with TalisMS 5:
+
+```php
+final class ZimLoggerAdapter implements \Talis\commons\iLogger
+{
+    #[\Override]
+    public function debug(mixed $inp): void
+    {
+        \ZimLogger\MainZim::$GlobalLogger->debug($inp);
+    }
+
+    #[\Override]
+    public function info(mixed $inp, bool $full_stack): void
+    {
+        \ZimLogger\MainZim::$GlobalLogger->info($inp, $full_stack);
+    }
+
+    #[\Override]
+    public function warning(mixed $inp, bool $full_stack): void
+    {
+        \ZimLogger\MainZim::$GlobalLogger->warning($inp, $full_stack);
+    }
+
+    #[\Override]
+    public function error(mixed $inp, bool $full_stack): void
+    {
+        \ZimLogger\MainZim::$GlobalLogger->error($inp, $full_stack);
+    }
+
+    #[\Override]
+    public function fatal(mixed $inp, bool $full_stack): void
+    {
+        \ZimLogger\MainZim::$GlobalLogger->fatal($inp, $full_stack);
+    }
+}
+
+\ZimLogger\MainZim::setGlobalLogger('my_app_', 'File', 4, '/var/log/my_app/');
+\Talis\TalisMain::setLogger(new ZimLoggerAdapter());
+```
+
+- Set the global logger before the first request runs. Until then `$GlobalLogger` has no value, and reading it throws an `Error`.
+- Read the static property on every call, as above. If the adapter keeps the logger object, a later `setGlobalLogger()` is ignored.
+- Call `setLogger()` in the bootstrap that **all** your entry points share. A background script that runs a chain needs it too.
+- Do not copy `config/bootstrap_example_with_logger.php` from 4.x. It sends every level to `debug()`.
+
+**5. Upgrade ZimLogger to v3.0.0 in the same step.** TalisMS 3 installed ZimLogger 1 for you. TalisMS 5 does not install ZimLogger, so your app must require it itself. Move both together:
+
+```
+composer require director-moav/talis-ms:^5.1 director-moav/zimlogger:^3.0
+```
+
+Do not stay on ZimLogger 1 or 2. If your own code uses ZimLogger, follow its [upgrade guide](https://github.com/itay-moav/ZimLogger/blob/master/UPGRADE.md) too; for example, `MainZim::$CurrentLogger` is now `MainZim::$GlobalLogger`.
+
+**6. Never use 4.1.1.** It has neither `Corwin.php` nor `TalisMain.php`, so it cannot run.
+
 ### Before you upgrade
 
 - Your app must run on PHP 8.5 or later.
-- Change your Composer pin to `"director-moav/talis-ms": "^5.0"` and run `composer update director-moav/talis-ms`.
+- Change your Composer pin to `"director-moav/talis-ms": "^5.1"` and run `composer update director-moav/talis-ms`.
 - The library is now loaded with PSR-4 (`Talis\` → `src/Talis/`). If your app added Talis's `src/` to `include_path` to load it, you can drop that.
 - Work on a branch. Run the sed rules, then your own phpstan and tests, then read the behaviour changes and check each one in your code.
-- Your `iLogger` adapter needs no change. `iLogger` keeps the exact same methods. Only the setter is renamed (`set_logger()` → `setLogger()`).
-- Setting a logger is now optional. Without one, `TalisMain::logger()` returns a `NullLogger`.
+- From v4: your `iLogger` adapter needs no change. `iLogger` keeps the exact same methods. Only the setter is renamed (`set_logger()` → `setLogger()`).
+- From v3: you have no `iLogger` adapter yet, and you need one to keep your logs. See "Coming from v3".
+- Setting a logger is now optional. Without one, `TalisMain::logger()` returns a `NullLogger`, and nothing is logged.
 - `SHOW_EXCEPTIONS` is no longer read. Pass `showExceptions: true` to the `HTTP` or `Rest` door constructor instead.
 
 ### Rename tables
@@ -103,7 +196,7 @@ All rules are `sed -E` (ERE). They work with both GNU sed and BSD (macOS) sed. W
 Save the blocks below as one file, `talis-v5.sed`, and run it over your PHP files. `-i.bak` works the same on GNU and BSD sed:
 
 ```
-grep -rlE 'Successfull|Forbbiden|Embeded|ADependency|RESPONSE_TYPE__|get_param|get_next_bl|bail_out|format_human_message|http_code|chain_container|clone_response|nextLinkInchain|set_chain_container|append_chainlink|TalisMain::|generate_route|generate_query|get_chainhead|get_uri_from_server|get_request_body|full_uri|root_uri|Doors.Cli' --include='*.php' . \
+grep -rlE 'Corwin|->resource\(|request_parts|Successfull|Forbbiden|Embeded|ADependency|RESPONSE_TYPE__|get_param|get_next_bl|bail_out|format_human_message|http_code|chain_container|clone_response|nextLinkInchain|set_chain_container|append_chainlink|TalisMain::|generate_route|generate_query|get_chainhead|get_uri_from_server|get_request_body|full_uri|root_uri|Doors.Cli' --include='*.php' . \
   | xargs sed -E -i.bak -f talis-v5.sed
 ```
 

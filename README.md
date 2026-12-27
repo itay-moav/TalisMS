@@ -12,6 +12,7 @@ v5 needs PHP 8.5 or later.
 composer require director-moav/talis-ms
 ```
 
+- Upgrading from v3? Start with [Coming from v3](DOCS/RELEASE-NOTES.md#coming-from-v3).
 - Upgrading from v4? Read the [release notes](DOCS/RELEASE-NOTES.md). They have the rename tables, sed rules and behaviour changes.
 - Want to see it run? The [demo app](demo/README.md) serves one user CRUD resource through every door, with copy-paste commands.
 
@@ -33,7 +34,7 @@ tests/Support/            spy logger and spy emitter for tests
 tests/Fixtures/           small API classes and routers used by the tests
 demo/                     a small runnable app (see demo/README.md)
 bin/check-coverage.php    fails the build if line coverage of src/ is under 100%
-DOCS/RELEASE-NOTES.md     release notes and the v4 to v5 migration guide
+DOCS/RELEASE-NOTES.md     release notes and the v3/v4 to v5 migration guide
 ```
 
 ## How a request runs
