@@ -6,14 +6,14 @@ No old name was removed or changed. This release makes the move from v3 safer.
 
 ### New and changed
 
-- **Migration guide.** There is a new part, [Coming from v3](#coming-from-v3). The documented `grep` now also finds files that only use `Corwin`, `Context::resource()` or `$request_parts`.
+- **Migration guide.** There is a new part, [Coming from v3](#coming-from-v3). The documented `grep` now also finds files that only use `Corwin`, `Context::resource()` or `$request_parts`, and skips `vendor/`. The `get_param()` rule is no longer in a `sed` block, because it drops the default of a call with two arguments.
 - **JSON sent with the form content type is read again.** `curl -d '{"a":1}'` sends `application/x-www-form-urlencoded`. 5.0.0 dropped such a body without a word. The `HTTP` and `Rest` doors now decode it when it is a JSON object, and log one `info` line. Real form posts do not change.
 - **A missing or bad param is logged with its trace.** When a `ParamNotFound` or `InvalidParam` ends the chain, the doors log the exception itself, in one `warning` with `full_stack` true. Before, the log had only the text `Param [x] not found`, so a wrong param name in your own code could not be found. The answer to the client does not change.
 - **Bad bytes in a message no longer turn a 400 into a 500.** `Response::setMessage()` now scrubs invalid UTF-8. Before, `?id=%FF` on an endpoint with `GetFieldUInt` gave a 500 and a `fatal` log entry, so anyone could fill your log with fatals. Payloads are still never changed.
-- **A chain that ends without a status is an error.** If the last link sends a `Response` and nothing set its status, the door logs one `error` with the class name of the link. The client gets a 500 with `"type": "error"`. In 5.0.0 it got a 500 with `"type": "response"` and nothing was logged. For the same reason `Cli::gogogo()` now returns 1 in this case, and `SpoolWorker` moves the file to `failed/` (it was `done/`). A link that writes its own output is not changed.
+- **A chain that ends without a status is an error.** If the last link sends a `Response` and nothing set its status, the door logs one `error` with the class name of the link. The client gets a 500 with `"type": "error"`. In 5.0.0 it got a 500 with `"type": "response"` and nothing was logged. For the same reason `Cli::gogogo()` now returns 1 in this case, and `SpoolWorker` moves the file to `failed/` (it was `done/`). The `Daemon` door already logs an error response as `fatal`, so there the line with the class name is only `info`. A link that writes its own output is not changed.
 - **Root URI hints.** A request outside the root URI logs one `info` line: `Request URI [..] is outside the root URI [..]`. Before, every route was a 404 and the log did not say why. A slash at the end of the root (`/api/`) is now ignored.
 - **Composer.** `ext-mbstring` is now required, because the code that builds responses uses it. `ext-pcntl` is suggested, for `SpoolWorker`. PHP 8.5.14 or later is required (5.0.0 took any 8.5).
-- **Dependencies.** The development tools are at their latest stable versions: phpunit 13.5.6, phpstan 2.4.1, phpstan-phpunit 2.1.11. The library itself still needs no other package.
+- **Dependencies.** The development tools are at their latest stable versions: phpunit 13.5.6, phpstan 2.4.1, phpstan-phpunit 2.1.11. phpstan also runs its strict and deprecation rules now. The library itself still needs no other package.
 - **Smaller package.** Tests, the demo, CI files and developer docs are no longer installed in your app (`export-ignore`). Find the demo on [GitHub](https://github.com/itay-moav/TalisMS/tree/master/demo).
 - **Door subclasses:** `aDoor::badInput()` has a new optional second parameter, `?\Throwable $e = null`. If you override `badInput()`, add it.
 
@@ -30,7 +30,9 @@ v5 is a rewrite of the library for PHP 8.5 and up. Nothing older is supported.
 
 ### Coming from v3
 
-You can move from v3 straight to v5. v3 uses the same old names as v4, except for the main class, so do these steps first and then follow the rest of this guide.
+You can move from v3 straight to v5. Most old names in v3 are the same as in v4, so do these steps first and then follow the rest of this guide.
+
+Coming from 4.0.x? Do steps 1, 3, 4 and 5 too: it still has `\Talis\Corwin`, and no `iLogger`.
 
 **1. Rename the main class, before you run the other sed rules.** `\Talis\Corwin` became `\Talis\TalisMain` in 4.1.0. The other rules look for `TalisMain::`, so they miss every `Corwin::` that is still there. Save this rule as `talis-v3.sed`:
 
@@ -39,12 +41,14 @@ s/(^|[^A-Za-z0-9_])Talis\\Corwin([^A-Za-z0-9_]|$)/\1Talis\\TalisMain\2/g
 ```
 
 ```
-grep -rl 'Talis\\Corwin' --include='*.php' . | xargs sed -E -i.bak -f talis-v3.sed
+grep -rl 'Talis\\Corwin' --include='*.php' --exclude-dir=vendor . | xargs sed -E -i.bak -f talis-v3.sed
 ```
+
+Run it on PHP scripts without a `.php` extension too, such as a CLI entry script.
 
 Do not rename a bare `Corwin`: your app can have its own class with that name. If a file has `use Talis\Corwin;`, the rule changes that line only. Change the `Corwin::` calls in that file by hand, before you run the other rules.
 
-**2. Run the rules in "sed rules" below.** Take all the blocks marked `sed`. Blocks marked `text` are not safe on every file; read what is written next to them.
+**2. Run the rules in "sed rules" below.** Take all the blocks marked `sed`. Blocks marked `text` are not safe on every file; read what is written next to them and run them on their own.
 
 **3. Replace `Context::resource()`.** It was a getter and a setter in one. After step 2, run these two rules and read every changed line:
 
@@ -110,7 +114,18 @@ composer require director-moav/talis-ms:^5.1 director-moav/zimlogger:^3.0
 
 Do not stay on ZimLogger 1 or 2. If your own code uses ZimLogger, follow its [upgrade guide](https://github.com/itay-moav/ZimLogger/blob/master/UPGRADE.md) too; for example, `MainZim::$CurrentLogger` is now `MainZim::$GlobalLogger`.
 
-**6. Never use 4.1.1.** It has neither `Corwin.php` nor `TalisMain.php`, so it cannot run.
+That guide says to upgrade TalisMS first and ZimLogger later. For this move, do both together, as above.
+
+**6. Remove the v3 autoloader.** `Talis/commons/functions.php` and `\Talis\commons\autoload()` are gone. A bootstrap that still has these lines stops with a fatal error:
+
+```php
+require_once 'Talis/commons/functions.php';
+spl_autoload_register('Talis\commons\autoload');
+```
+
+Load `vendor/autoload.php` instead. That function also loaded your own classes: it turned `_` and `\` in the class name into `/` and looked in the `include_path`. If your app needs that, add your classes to `autoload` in your `composer.json`, or register your own autoloader.
+
+**7. Never use 4.1.1.** It has neither `Corwin.php` nor `TalisMain.php`, so it cannot run.
 
 ### Before you upgrade
 
@@ -118,8 +133,8 @@ Do not stay on ZimLogger 1 or 2. If your own code uses ZimLogger, follow its [up
 - Change your Composer pin to `"director-moav/talis-ms": "^5.1"` and run `composer update director-moav/talis-ms`.
 - The library is now loaded with PSR-4 (`Talis\` → `src/Talis/`). If your app added Talis's `src/` to `include_path` to load it, you can drop that.
 - Work on a branch. Run the sed rules, then your own phpstan and tests, then read the behaviour changes and check each one in your code.
-- From v4: your `iLogger` adapter needs no change. `iLogger` keeps the exact same methods. Only the setter is renamed (`set_logger()` → `setLogger()`).
-- From v3: you have no `iLogger` adapter yet, and you need one to keep your logs. See "Coming from v3".
+- From v4.1: your `iLogger` adapter needs no change. `iLogger` keeps the exact same methods. Only the setter is renamed (`set_logger()` → `setLogger()`).
+- From v3 or 4.0: you have no `iLogger` adapter yet, and you need one to keep your logs. See "Coming from v3".
 - Setting a logger is now optional. Without one, `TalisMain::logger()` returns a `NullLogger`, and nothing is logged.
 - `SHOW_EXCEPTIONS` is no longer read. Pass `showExceptions: true` to the `HTTP` or `Rest` door constructor instead.
 
@@ -202,10 +217,10 @@ Only calls that use named arguments need a change.
 
 All rules are `sed -E` (ERE). They work with both GNU sed and BSD (macOS) sed. Word boundaries are written as `(^|[^A-Za-z0-9_])X([^A-Za-z0-9_]|$)`, which every sed understands.
 
-Save the blocks below as one file, `talis-v5.sed`, and run it over your PHP files. `-i.bak` works the same on GNU and BSD sed:
+Save the blocks marked `sed` as one file, `talis-v5.sed`, and run it over your own PHP files, not over `vendor/`. The blocks marked `text` are not safe on every file, so keep them out of it. `-i.bak` works the same on GNU and BSD sed:
 
 ```
-grep -rlE 'Corwin|->resource\(|request_parts|Successfull|Forbbiden|Embeded|ADependency|RESPONSE_TYPE__|get_param|get_next_bl|bail_out|format_human_message|http_code|chain_container|clone_response|nextLinkInchain|set_chain_container|append_chainlink|TalisMain::|generate_route|generate_query|get_chainhead|get_uri_from_server|get_request_body|full_uri|root_uri|Doors.Cli' --include='*.php' . \
+grep -rlE 'Corwin|->resource\(|request_parts|Successfull|Forbbiden|Embeded|ADependency|RESPONSE_TYPE__|get_param|get_next_bl|bail_out|format_human_message|http_code|chain_container|clone_response|nextLinkInchain|set_chain_container|append_chainlink|TalisMain::|generate_route|generate_query|get_chainhead|get_uri_from_server|get_request_body|full_uri|root_uri|Doors.Cli' --include='*.php' --exclude-dir=vendor . \
   | xargs sed -E -i.bak -f talis-v5.sed
 ```
 
@@ -249,7 +264,7 @@ s/(^|[^A-Za-z0-9_])append_chainlink([^A-Za-z0-9_]|$)/\1appendChainLink\2/g
 s/(^|[^A-Za-z0-9_])load_chain_container([^A-Za-z0-9_]|$)/\1loadChainContainer\2/g
 ```
 
-`$http_code` in `aError` subclasses. This rule only touches `protected int $http_code` and `@var int $http_code`, so other classes with their own `http_code` are left alone. If an `aError` subclass reads `$this->http_code`, rename that by hand:
+`$http_code` in `aError` subclasses. This rule only touches `protected int $http_code` and `@var int $http_code`. It does not look at the class, so check with `grep -rnE --exclude-dir=vendor 'http_code|httpCode' .` after the run: if a class that is not an `aError` had such a property, undo the change there. If an `aError` subclass reads `$this->http_code`, rename that by hand:
 
 ```sed
 s/(protected int[[:space:]]+|@var int(eger)?[[:space:]]+)\$http_code([^A-Za-z0-9_]|$)/\1$httpCode\3/g
@@ -277,13 +292,16 @@ s/->full_uri([^A-Za-z0-9_]|$)/->fullUri\1/g
 s/->root_uri([^A-Za-z0-9_]|$)/->rootUri\1/g
 ```
 
-Custom routers. The property `$request_parts` is now `$requestParts`. Run this rule only on your router classes; local variables with the old name are fine as they are:
+Custom routers. The property `$request_parts` is now `$requestParts`, and calls such as `parent::generate_route()` need the new names. Run these rules only on your router classes; local variables with the old name are fine as they are:
 
 ```text
 s/\$this->request_parts([^A-Za-z0-9_]|$)/$this->requestParts\1/g
+s/(->|::)generate_route\(/\1generateRoute(/g
+s/(->|::)generate_query\(/\1generateQuery(/g
+s/(->|::)get_chainhead\(/\1getChainHead(/g
 ```
 
-`aRouter` no longer has a `$route` property. A router that extends `aRouter` and uses `$this->route` must declare it, for example `private array $route = [];`. Without that, PHP reports a deprecated dynamic property on every request.
+`aRouter` no longer has a `$route` property. A router that extends `aRouter` and uses `$this->route` must declare it, for example `private array $route = [];`. Without that, PHP reports a deprecated dynamic property on every request. A router that extends `DefaultRouter` gets `$route` from it: do not declare it again as private, and use the new keys `file` (was `route`) and `className` (was `classname`).
 
 The CLI entry script. `Cli::gogogo()` now returns the exit code, so pass it to `exit()`. Without this change the script still runs, but always exits 0:
 
@@ -291,9 +309,9 @@ The CLI entry script. `Cli::gogogo()` now returns the exit code, so pass it to `
 s/^\(new \\Talis\\Doors\\Cli\)->gogogo\((.*)\);$/exit((new \\Talis\\Doors\\Cli)->gogogo(\1));/
 ```
 
-`Request::get_param()`. This rule is only right for calls with one argument. Check first with `grep -rn -- '->get_param(' .` and change any call with a default to `getParamDefault($key, $default)` by hand:
+`Request::get_param()`. This rule is only right for calls with one argument. On a call with a default it drops the default, with no error. So first run `grep -rn --exclude-dir=vendor -- '->get_param(' .`, change every call with a default to `getParamDefault($key, $default)` by hand, and only then run this rule:
 
-```sed
+```text
 s/->get_param\(/->getParamNull(/g
 ```
 
@@ -304,6 +322,7 @@ s/->get_param\(/->getParamNull(/g
 | `Request::get_param($key, $default)` | `getParamNull($key)`, or `getParamDefault($key, $default)` |
 | `Response::setBody()` and the `$body` property | Nothing. It never changed the output, because `getBody()` builds the body from the status, type, message and payload. Use `setMessage()`, `setPayload()`, `setStatus()` and `markError()`. |
 | `Response::RESPONSE_TYPE__*` constants | the `\Talis\Message\ResponseType` enum |
+| `\Talis\commons\autoload()` and `Talis/commons/functions.php` (v3) | Composer's autoloader; see "Coming from v3" |
 | `aStatus::dynamic_message()` and `$dyn_error_msg` | `Response::setMessage()` |
 | `Context::resource($name, $value)` | `set($name, $value)` to store, `get($name, $default = null)` to read, `has($name)` to test |
 | `Context::NaN` | `has()` |
@@ -403,7 +422,7 @@ If you leave out the `@var` on `$filters` and `$dependencies`, phpstan uses the 
 - **`NullLogger` fallback**: `TalisMain::logger()` works without `setLogger()`.
 - **Exceptions** `\Talis\Exception\InvalidParam`, `InvalidChainEntry` and `LastLinkNotRenderable`. All Talis exceptions take an optional `?\Throwable $previous`.
 - **`HTTP::readInput()`**: override it to feed the request body in tests.
-- **A demo app** in `demo/`: one user CRUD resource served through every door. See [demo/README.md](../demo/README.md).
+- **A demo app** in `demo/`: one user CRUD resource served through every door. See [demo/README.md](https://github.com/itay-moav/TalisMS/blob/master/demo/README.md).
 
 ### Deleted
 

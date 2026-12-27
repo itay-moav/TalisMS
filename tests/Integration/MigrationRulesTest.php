@@ -79,6 +79,32 @@ final class MigrationRulesTest extends TestCase
         self::assertSame('[$a] = $this->requestParts; $request_parts = $this->request_parts_count;', $new);
     }
 
+    public function testGetParamIsNotTouchedByTheSafeRules(): void
+    {
+        $code = '$r->get_param("page", "1"); $r->get_param("id");';
+
+        self::assertSame($code, $this->sed($code, self::sedRules()));
+    }
+
+    public function testRouterCallsAreRenamed(): void
+    {
+        $code = 'parent::generate_route(); $this->generate_query(); parent::get_chainhead($a, $b);';
+
+        $new = $this->sed($code, self::textRules('(->|::)'));
+
+        self::assertSame('parent::generateRoute(); $this->generateQuery(); parent::getChainHead($a, $b);', $new);
+    }
+
+    public function testDocumentedCommandsSkipVendor(): void
+    {
+        preg_match_all('/^grep -rl.*(?:\n  \|.*)?/m', self::notes(), $commands);
+
+        self::assertCount(2, $commands[0]);
+        foreach ($commands[0] as $command) {
+            self::assertStringContainsString('--exclude-dir=vendor', $command);
+        }
+    }
+
     public function testDocumentedGrepFindsV3OnlyFiles(): void
     {
         self::assertSame(1, preg_match("/^grep -rlE '([^']+)'/m", self::notes(), $match));
