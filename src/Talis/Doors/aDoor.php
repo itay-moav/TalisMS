@@ -83,15 +83,12 @@ abstract class aDoor
         return $Response;
     }
 
-    /**
-     * The message is scrubbed to valid UTF-8 so the emitter can JSON encode it.
-     */
     protected function errorResponse(aStatus $status, string $message): Response
     {
         $Response = new Response();
         $Response->markError();
         $Response->setStatus($status);
-        $Response->setMessage(mb_scrub($message, 'UTF-8'));
+        $Response->setMessage($message);
         return $Response;
     }
 

@@ -7,6 +7,7 @@ namespace Talis\Tests\Unit\Doors;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Talis\Doors\HTTP;
 use Talis\Message\Renderers\HTTP as HTTPRenderer;
+use Talis\Message\Response;
 use Talis\Message\ResponseType;
 use Talis\Tests\Fixtures\Doors\RecordingHTTP;
 
@@ -393,6 +394,65 @@ final class HTTPTest extends DoorTestCase
 
         self::assertSame(500, self::code($Response));
         self::assertJson((string) $Response);
+    }
+
+    public function testInvalidUtf8InGetParamIs400(): void
+    {
+        $_SERVER['REQUEST_URI'] = '/fix/ping/needsuint?id=%FF';
+        $_GET = ['id' => "\xFF"];
+
+        [$Response, $headers, $output] = $this->sendForReal();
+
+        self::assertSame(400, self::code($Response));
+        self::assertSame(ResponseType::Dependency, $Response->getResponseType());
+        self::assertSame('HTTP/1.1 400 Bad Request', $headers[0]);
+        self::assertJson($output);
+        self::assertSame([], $this->logged('fatal'));
+    }
+
+    public function testInvalidUtf8InErrorLinkMessageKeepsItsCode(): void
+    {
+        $_SERVER['REQUEST_URI'] = '/fix/ping/badutf8error';
+
+        [$Response, $headers, $output] = $this->sendForReal();
+
+        self::assertSame(400, self::code($Response));
+        self::assertSame('HTTP/1.1 400 Bad Request', $headers[0]);
+        self::assertJson($output);
+        self::assertSame([], $this->logged('fatal'));
+    }
+
+    public function testInvalidUtf8InPayloadIsStillA500AndNothingIsSentBeforeIt(): void
+    {
+        $_SERVER['REQUEST_URI'] = '/fix/ping/badutf8payload';
+
+        [$Response, $headers, $output] = $this->sendForReal();
+
+        self::assertSame(500, self::code($Response));
+        self::assertSame(
+            ['HTTP/1.1 500 Server Error', 'Content-Type: application/json; charset=utf-8'],
+            $headers,
+        );
+        self::assertJson($output);
+        self::assertCount(1, $this->logged('fatal'));
+    }
+
+    /**
+     * Runs the door with the real HTTP renderer, which is where a bad byte makes the JSON encode fail.
+     *
+     * @return array{Response, list<string>, string} the Response, the headers and the output
+     */
+    private function sendForReal(): array
+    {
+        $headers = [];
+        $renderer = new HTTPRenderer(static function (string $header) use (&$headers): void {
+            $headers[] = $header;
+        });
+        ob_start();
+        $Response = (new RecordingHTTP($renderer))->gogogo('');
+        $output = (string) ob_get_clean();
+        /** @var list<string> $headers */
+        return [$Response, $headers, $output];
     }
 
     public function testReadInputReadsPhpInput(): void

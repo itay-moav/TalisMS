@@ -9,6 +9,7 @@ No old name was removed or changed. This release makes the move from v3 safer.
 - **Migration guide.** There is a new part, [Coming from v3](#coming-from-v3). The documented `grep` now also finds files that only use `Corwin`, `Context::resource()` or `$request_parts`.
 - **JSON sent with the form content type is read again.** `curl -d '{"a":1}'` sends `application/x-www-form-urlencoded`. 5.0.0 dropped such a body without a word. The `HTTP` and `Rest` doors now decode it when it is a JSON object, and log one `info` line. Real form posts do not change.
 - **A missing or bad param is logged with its trace.** When a `ParamNotFound` or `InvalidParam` ends the chain, the doors log the exception itself, in one `warning` with `full_stack` true. Before, the log had only the text `Param [x] not found`, so a wrong param name in your own code could not be found. The answer to the client does not change.
+- **Bad bytes in a message no longer turn a 400 into a 500.** `Response::setMessage()` now scrubs invalid UTF-8. Before, `?id=%FF` on an endpoint with `GetFieldUInt` gave a 500 and a `fatal` log entry, so anyone could fill your log with fatals. Payloads are still never changed.
 - **Door subclasses:** `aDoor::badInput()` has a new optional second parameter, `?\Throwable $e = null`. If you override `badInput()`, add it.
 
 ## v5.0.0
@@ -329,7 +330,7 @@ Check each of these in your app.
 - **`Context`** stores falsy values (0, '', false, null).
 - **Exception messages** are reworded: `Bad URI [x]`, `Param [x] not found`. Code that matches the old text must change.
 - **Hidden exceptions.** With `showExceptions` off, a 500 says `An error has occurred.`. With it on, `TalisErrorStack` in the payload is a list of trace lines.
-- **Invalid UTF-8** in an error message is scrubbed, so the 500 or 400 can still be sent as JSON.
+- **Invalid UTF-8** in a message is scrubbed by `Response::setMessage()`, so the response can still be sent as JSON (5.0.0 did this only for the errors that the doors build). Payloads are not scrubbed: bad bytes in a payload give a 500.
 - **JSON errors.** `PayloadToJson200`, `PayloadToString200` and the renderers encode with `JSON_THROW_ON_ERROR`. A payload that cannot be encoded (for example `INF`) throws `\JsonException`, and the door sends a 500. Nothing is sent before the encode, so the 500 is clean.
 - **`Code403`** text is `Forbidden` (was `Forbbiden`). `Code200` keeps `Oook`.
 - **`Renderers\HTTP`** sends every header (v4 dropped one when merging two lists). Its constructor takes an optional `?\Closure $sendHeader`, for tests.
