@@ -176,11 +176,13 @@ final class RequestTest extends TestCase
         $request = new Request('/x', ['a' => ['x', 'y']]);
 
         try {
-            if ($method === 'getParamDefault') {
-                $request->getParamDefault('a', 'd');
-            } else {
-                $request->$method('a');
-            }
+            match ($method) {
+                'getParamNull' => $request->getParamNull('a'),
+                'getParamDefault' => $request->getParamDefault('a', 'd'),
+                'getParamExists' => $request->getParamExists('a'),
+                'getParamOrFail' => $request->getParamOrFail('a'),
+                default => self::fail("Unknown getter {$method}"),
+            };
             self::fail('Expected InvalidParam to be thrown');
         } catch (InvalidParam $e) {
             self::assertStringContainsString('a', $e->getMessage());
@@ -351,8 +353,8 @@ final class RequestTest extends TestCase
         $data = $request->__serialize();
 
         self::assertEquals(['headers', 'fullUri', 'body', 'getParams'], array_keys($data));
-        self::assertEquals(true, is_string($data['body']));
-        self::assertEquals(true, is_string($data['getParams']));
+        self::assertIsString($data['body'] ?? null);
+        self::assertIsString($data['getParams'] ?? null);
     }
 
     public function testSerializeRoundTrip(): void
@@ -388,7 +390,7 @@ final class RequestTest extends TestCase
         /** @var Request $restored */
         $restored = unserialize(serialize($request));
 
-        self::assertInstanceOf(\__PHP_Incomplete_Class::class, $restored->getAllGetParams()['a']);
+        self::assertInstanceOf(\__PHP_Incomplete_Class::class, $restored->getAllGetParams()['a'] ?? null);
     }
 
     public function testUnserializeRejectsForeignClasses(): void
@@ -403,7 +405,7 @@ final class RequestTest extends TestCase
         // Top-level body stays a stdClass; foreign classes inside it do not survive as-is.
         self::assertInstanceOf(\__PHP_Incomplete_Class::class, $restored->getBody()->inner);
         // getParams allows no classes at all, including stdClass.
-        self::assertInstanceOf(\__PHP_Incomplete_Class::class, $restored->getAllGetParams()['p']);
+        self::assertInstanceOf(\__PHP_Incomplete_Class::class, $restored->getAllGetParams()['p'] ?? null);
     }
 
     /**

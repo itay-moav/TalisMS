@@ -22,6 +22,15 @@ final class DaemonTest extends DoorTestCase
         self::assertInstanceOf(Log::class, (new \ReflectionProperty(Daemon::class, 'emitter'))->getValue(new Daemon()));
     }
 
+    public function testMissingStatusRaisesOneAlertWithTheLogEmitter(): void
+    {
+        // Renderers\Log logs the broken chain as fatal by itself, so the hint with the link name is only info.
+        (new Daemon())->gogogo('{"url":"/fix/ping/nostatus"}');
+
+        self::assertSame(['fatal'], array_column($this->problems(), 'level'));
+        self::assertSame(['Last link [Api\FixPingNostatus] set no status, sending a 500'], $this->logged('info'));
+    }
+
     public function testBodyIsFileMinusUrl(): void
     {
         $door = $this->door();

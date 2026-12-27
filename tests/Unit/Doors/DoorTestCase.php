@@ -79,6 +79,19 @@ abstract class DoorTestCase extends TestCase
         return $found;
     }
 
+    /**
+     * Every log call that an app may alert on: warning, error and fatal.
+     *
+     * @return list<array{level: string, inp: mixed, full_stack: bool|null}>
+     */
+    protected function problems(): array
+    {
+        return array_values(array_filter(
+            $this->logger->calls,
+            static fn (array $call): bool => in_array($call['level'], ['warning', 'error', 'fatal'], true),
+        ));
+    }
+
     protected function assertLoggedWith(string $level, mixed $inp, bool $fullStack): void
     {
         self::assertContains(

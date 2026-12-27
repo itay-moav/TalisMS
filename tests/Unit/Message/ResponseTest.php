@@ -75,6 +75,27 @@ final class ResponseTest extends TestCase
         self::assertSame('hi', $response->getMessage());
     }
 
+    public function testSetMessageScrubsInvalidUtf8(): void
+    {
+        $response = new Response();
+
+        $returned = $response->setMessage("id is [\xFF]");
+
+        self::assertSame('id is [?]', $returned);
+        self::assertSame('id is [?]', $response->getMessage());
+        self::assertJson((string) $response);
+    }
+
+    public function testSetMessageKeepsValidUtf8(): void
+    {
+        self::assertSame('שלום ✓', (new Response())->setMessage('שלום ✓'));
+    }
+
+    public function testSetPayloadDoesNotScrub(): void
+    {
+        self::assertSame("\xFF", (new Response())->setPayload("\xFF"));
+    }
+
     public function testSetPayloadReturnsPayload(): void
     {
         $response = new Response();

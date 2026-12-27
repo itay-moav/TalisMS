@@ -6,6 +6,7 @@ namespace Talis\Doors;
 
 use Talis\commons\iEmitter;
 use Talis\Message\aStatus;
+use Talis\Message\Renderers\Log;
 use Talis\Message\Response;
 use Talis\Message\Status\Code400;
 use Talis\Message\Status\Code500;
@@ -37,16 +38,28 @@ abstract class aDoor
         try {
             $FinalLink = (new TalisMain())->begin($requestParts, $body, $fullUri)->nextLinkInChain();
             // Keeps the last emitted Response, so the door returns what was really sent.
-            $catcher = new class ($this->emitter) implements iEmitter {
+            // A Response without a status is a bug in the chain: it is logged and sent as an error.
+            $catcher = new class ($this->emitter, $FinalLink::class) implements iEmitter {
                 public ?Response $last = null;
 
-                public function __construct(private readonly iEmitter $emitter)
+                public function __construct(private readonly iEmitter $emitter, private readonly string $linkClass)
                 {
                 }
 
                 #[\Override]
                 public function emit(Response $message): void
                 {
+                    if (!$message->hasStatus()) {
+                        $problem = "Last link [{$this->linkClass}] set no status, sending a 500";
+                        if ($this->emitter instanceof Log) {
+                            // This emitter logs every error response as fatal. One alert is enough.
+                            TalisMain::logger()->info($problem, false);
+                        } else {
+                            TalisMain::logger()->error($problem, false);
+                        }
+                        $message->markError();
+                        $message->setStatus(new Code500());
+                    }
                     $this->emitter->emit($message);
                     $this->last = $message;
                 }
@@ -54,7 +67,7 @@ abstract class aDoor
             $FinalLink->render($catcher);
             return $catcher->last ?? $FinalLink->getResponse();
         } catch (\Talis\Exception\ParamNotFound | \Talis\Exception\InvalidParam $e) {
-            return $this->badInput($e->getMessage());
+            return $this->badInput($e->getMessage(), $e);
         } catch (\Throwable $e) {
             TalisMain::logger()->fatal($e, true);
             $Response = $this->exceptionResponse($e);
@@ -72,25 +85,23 @@ abstract class aDoor
     }
 
     /**
-     * Answers bad input with a 400 without running the chain.
+     * Answers bad input with a 400. Logs one warning: the exception with its
+     * trace when there is one, else the reason.
      */
-    protected function badInput(string $reason): Response
+    protected function badInput(string $reason, ?\Throwable $e = null): Response
     {
-        TalisMain::logger()->warning($reason, false);
+        TalisMain::logger()->warning($e ?? $reason, $e !== null);
         $Response = $this->errorResponse(new Code400(), $reason);
         $this->emitter->emit($Response);
         return $Response;
     }
 
-    /**
-     * The message is scrubbed to valid UTF-8 so the emitter can JSON encode it.
-     */
     protected function errorResponse(aStatus $status, string $message): Response
     {
         $Response = new Response();
         $Response->markError();
         $Response->setStatus($status);
-        $Response->setMessage(mb_scrub($message, 'UTF-8'));
+        $Response->setMessage($message);
         return $Response;
     }
 

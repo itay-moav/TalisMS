@@ -118,7 +118,7 @@ final class SpoolWorkerTest extends DoorTestCase
         file_put_contents($file, 'x');
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('Cannot create spool folder [' . $file . '/sub/incoming]');
+        $this->expectExceptionMessageIsOrContains('Cannot create spool folder [' . $file . '/sub/incoming]');
         (new ScriptedSpoolWorker($file . '/sub', $this->door))->runOnce();
     }
 

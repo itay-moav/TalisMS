@@ -10,9 +10,15 @@ Every door extends `aDoor`, which holds the shared logic:
 - `dispatch()` runs the chain and renders the last link. It returns the
   `Response` that was sent. It never ends the process.
 - A missing or bad request param (`ParamNotFound`, `InvalidParam`) thrown
-  from the chain becomes a 400 error response.
+  from the chain becomes a 400 error response. The exception is logged
+  once, with `warning()` and its trace.
 - Any other exception is logged with `fatal()` and becomes a 500 error
   response.
+- A last link that sends a `Response` without a status is a bug in the
+  chain. The door logs one `error()` with the class of the link and sends a
+  500 error response. With the `Log` emitter (the Daemon default) that line
+  is `info()`, because the emitter already logs the response as `fatal()`.
+  A link that writes its own output is left alone.
 - Bad input (bad JSON, bad base64, no url) gets a 400 error response and
   the chain is not run.
 - A `render()` that throws must not have sent headers or output first, so
@@ -40,8 +46,10 @@ quiet and read the returned `Response`.
 ```
 
 The argument is the folder the door is served from (`''` for the domain
-root). It is cut from the start of the request URI; a URI that does not
-start with it is used as is. The path must hold the three route parts,
+root). A slash at its end is ignored. It is cut from the start of the
+request URI when it is a whole path part: `/api` is cut from `/api/x`, not
+from `/api01/x`. A URI outside the root is used as is, which usually ends
+as a 404, and an `info` log line says so. The path must hold the three route parts,
 for example `/event/repeat/read`.
 
 `new HTTP($emitter, showExceptions: true)` puts the exception text and
@@ -57,11 +65,19 @@ Any other method is read.
 
 ## Form bodies (HTTP and Rest)
 
-When the Content-Type is `application/x-www-form-urlencoded` or
-`multipart/form-data`, the body is not JSON decoded. The Request body is
-empty and the form data stays in `$_POST` (see the
-`FormPostIntoGetOverride` filter). Any other non-empty body must be a JSON
-object, or the door answers with a 400.
+The Content-Type decides how the body is read:
+
+| Content-Type | Body | Request body |
+|---|---|---|
+| `multipart/form-data` | anything | empty; the input is not read |
+| `application/x-www-form-urlencoded` | a JSON object | the object, and one `info` log line |
+| `application/x-www-form-urlencoded` | anything else | empty, never a 400 |
+| any other, or none | a JSON object, or nothing | the object, or empty |
+| any other, or none | anything else | none; the door answers with a 400 |
+
+Form data stays in `$_POST` (see the `FormPostIntoGetOverride` filter).
+A JSON object with the urlencoded type is what `curl -d '{"a":1}'` sends.
+Clients should send `application/json`.
 
 ## Cli
 

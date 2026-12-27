@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Talis\Tests\Unit\Doors;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Talis\Exception\InvalidParam;
+use Talis\Exception\ParamNotFound;
 use Talis\Message\ResponseType;
 use Talis\Message\Status\Code404;
 use Talis\Tests\Fixtures\Doors\ExposedDoor;
@@ -92,7 +94,7 @@ final class aDoorTest extends DoorTestCase
         self::assertSame(ResponseType::Error, $Response->getResponseType());
         self::assertSame('Param [nope] not found', $Response->getMessage());
         self::assertSame($Response, $this->emittedOnce());
-        self::assertSame([], $this->logged('fatal'));
+        $this->assertOneWarningWithException(ParamNotFound::class);
     }
 
     public function testDispatchMapsInvalidParamTo400(): void
@@ -102,6 +104,57 @@ final class aDoorTest extends DoorTestCase
         self::assertSame(400, self::code($Response));
         self::assertSame('Param [id] is not good', $Response->getMessage());
         self::assertSame($Response, $this->emittedOnce());
+        $this->assertOneWarningWithException(InvalidParam::class);
+    }
+
+    /**
+     * The exception is logged once, with its trace, so the code that asked for the param can be found.
+     *
+     * @param class-string<\Throwable> $class
+     */
+    private function assertOneWarningWithException(string $class): void
+    {
+        $problems = $this->problems();
+        self::assertCount(1, $problems);
+        self::assertSame('warning', $problems[0]['level']);
+        self::assertInstanceOf($class, $problems[0]['inp']);
+        self::assertTrue($problems[0]['full_stack']);
+    }
+
+    public function testLastLinkWithoutStatusIsALoggedError500(): void
+    {
+        $Response = $this->door()->callDispatch(self::parts('/fix/ping/nostatus'), null, '/fix/ping/nostatus');
+
+        self::assertSame($Response, $this->emittedOnce());
+        self::assertTrue($Response->hasStatus());
+        self::assertSame(500, self::code($Response));
+        self::assertSame('error', $Response->getBody()->type);
+        self::assertSame(
+            [['level' => 'error', 'inp' => 'Last link [Api\FixPingNostatus] set no status, sending a 500', 'full_stack' => false]],
+            $this->problems(),
+        );
+    }
+
+    public function testLastLinkWithStatusLogsNoProblem(): void
+    {
+        $Response = $this->door()->callDispatch(self::parts('/fix/ping/echo'), null, '/fix/ping/echo');
+
+        self::assertSame(200, self::code($Response));
+        self::assertSame(ResponseType::Response, $Response->getResponseType());
+        self::assertSame([], $this->problems());
+    }
+
+    public function testLinkWithItsOwnOutputIsNotChanged(): void
+    {
+        ob_start();
+        $Response = $this->door()->callDispatch(self::parts('/fix/ping/ownoutput'), null, '/fix/ping/ownoutput');
+        $output = ob_get_clean();
+
+        self::assertSame('own output', $output);
+        self::assertSame([], $this->emitter->emitted);
+        self::assertFalse($Response->hasStatus());
+        self::assertSame(ResponseType::Response, $Response->getResponseType());
+        self::assertSame([], $this->problems());
     }
 
     public function testRenderThatThrowsEndsAsEmitted500(): void
@@ -227,7 +280,7 @@ final class aDoorTest extends DoorTestCase
     public function testDecodeJsonObjectArrayThrows(string $raw): void
     {
         $this->expectException(\UnexpectedValueException::class);
-        $this->expectExceptionMessage('Request body must be a JSON object');
+        $this->expectExceptionMessageIsOrContains('Request body must be a JSON object');
         $this->door()->callDecodeJsonObject($raw);
     }
 }

@@ -52,9 +52,13 @@ class Response implements \Stringable
         return $this->status !== null;
     }
 
+    /**
+     * Scrubs the message to valid UTF-8, so it can always be sent as JSON.
+     * A payload is never changed: bad bytes there make the encode throw.
+     */
     public function setMessage(string $message): string
     {
-        return $this->message = $message;
+        return $this->message = mb_scrub($message, 'UTF-8');
     }
 
     public function getMessage(): string

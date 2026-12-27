@@ -70,7 +70,7 @@ final class aErrorTest extends TestCase
         self::assertSame(500, $Response->getStatus()->getCode());
         $errors = array_column(array_filter($logger->calls, static fn (array $c): bool => $c['level'] === 'error'), 'inp');
         $matches = array_filter($errors, static fn (mixed $inp): bool => is_string($inp) && str_contains($inp, 'No status class for HTTP code 799'));
-        self::assertNotEmpty($matches);
+        self::assertNotSame([], $matches);
     }
 
     public function testRenderLogsMessage(): void
@@ -85,7 +85,7 @@ final class aErrorTest extends TestCase
             $logger->calls,
             static fn (array $c): bool => $c['level'] === 'error' && $c['full_stack'] === true,
         );
-        self::assertNotEmpty($fullStackErrors);
+        self::assertNotSame([], $fullStackErrors);
         self::assertSame('basic error for /x', array_values($fullStackErrors)[0]['inp']);
     }
 

@@ -13,7 +13,8 @@ class BodyParamsFieldExist extends aDependency
     protected function validate(): bool
     {
         $field = $this->paramString('field');
-        return isset($this->Request->getBody()->params->$field);
+        $params = $this->Request->getBody()->params ?? null;
+        return is_object($params) && isset(get_object_vars($params)[$field]);
     }
 
     #[\Override]

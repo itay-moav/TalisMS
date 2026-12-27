@@ -6,14 +6,15 @@ and runs through a **chain of links**: filters first, then dependencies
 (validators), then your business-logic links. The last link renders the
 response. The same API classes work behind every door.
 
-v5 needs PHP 8.5 or later.
+v5 needs PHP 8.5.14 or later, with the `mbstring` extension.
 
 ```
 composer require director-moav/talis-ms
 ```
 
+- Upgrading from v3 or 4.0? Start with [Coming from v3](DOCS/RELEASE-NOTES.md#coming-from-v3).
 - Upgrading from v4? Read the [release notes](DOCS/RELEASE-NOTES.md). They have the rename tables, sed rules and behaviour changes.
-- Want to see it run? The [demo app](demo/README.md) serves one user CRUD resource through every door, with copy-paste commands.
+- Want to see it run? The [demo app](https://github.com/itay-moav/TalisMS/blob/master/demo/README.md) serves one user CRUD resource through every door, with copy-paste commands.
 
 ## Layout
 
@@ -33,7 +34,7 @@ tests/Support/            spy logger and spy emitter for tests
 tests/Fixtures/           small API classes and routers used by the tests
 demo/                     a small runnable app (see demo/README.md)
 bin/check-coverage.php    fails the build if line coverage of src/ is under 100%
-DOCS/RELEASE-NOTES.md     release notes and the v4 to v5 migration guide
+DOCS/RELEASE-NOTES.md     release notes and the v3/v4 to v5 migration guide
 ```
 
 ## How a request runs
@@ -53,8 +54,8 @@ DOCS/RELEASE-NOTES.md     release notes and the v4 to v5 migration guide
 ```
 composer install
 composer test        # all tests
-composer stan        # phpstan, level max, over src, tests and demo
+composer stan        # phpstan, level max and strict rules, over src, tests, demo and bin
 composer coverage    # tests with coverage; fails under 100% of src/
 ```
 
-See [tests/README.md](tests/README.md) for the test suites.
+See [tests/README.md](https://github.com/itay-moav/TalisMS/blob/master/tests/README.md) for the test suites.

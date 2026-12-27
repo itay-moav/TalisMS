@@ -105,10 +105,10 @@ final class HTTPTest extends TestCase
         $http->emit($response);
         ob_end_clean();
 
-        self::assertSame('debug', $spy->calls[0]['level']);
+        self::assertSame('debug', $spy->calls[0]['level'] ?? null);
         self::assertSame('SENDING HEADERS', $spy->calls[0]['inp']);
 
-        self::assertSame('debug', $spy->calls[1]['level']);
+        self::assertSame('debug', $spy->calls[1]['level'] ?? null);
         self::assertSame([
             'HTTP/1.1 404 Not Found',
             'Content-Type: application/json; charset=utf-8',
@@ -116,10 +116,10 @@ final class HTTPTest extends TestCase
             'X-B: 2',
         ], $spy->calls[1]['inp']);
 
-        self::assertSame('debug', $spy->calls[2]['level']);
+        self::assertSame('debug', $spy->calls[2]['level'] ?? null);
         self::assertSame('SENDING BODY', $spy->calls[2]['inp']);
 
-        self::assertSame('debug', $spy->calls[3]['level']);
+        self::assertSame('debug', $spy->calls[3]['level'] ?? null);
         self::assertSame(json_encode($response->getBody()), $spy->calls[3]['inp']);
 
         self::assertCount(4, $spy->calls);
@@ -131,7 +131,7 @@ final class HTTPTest extends TestCase
 
         $captured = $this->captureHeaders($response);
 
-        self::assertSame('HTTP/1.1 500 Server Error', $captured[0]);
+        self::assertSame('HTTP/1.1 500 Server Error', $captured[0] ?? null);
     }
 
     public function testEmitThrowsJsonExceptionBeforeSendingAnything(): void

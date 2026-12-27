@@ -168,7 +168,7 @@ final class UserStoreTest extends TestCase
         };
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage("Could not write all data to {$this->file}. The file may be cut short.");
+        $this->expectExceptionMessageIsOrContains("Could not write all data to {$this->file}. The file may be cut short.");
         $store->create('Bob', 'bob@example.com');
     }
 

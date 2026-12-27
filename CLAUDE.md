@@ -11,7 +11,7 @@ TalisMS v5 is a small PHP 8.5+ API / middleware-style framework. The library liv
 ```bash
 composer install
 composer test                                   # all tests (Unit + Integration suites)
-composer stan                                   # phpstan level max over src, tests, demo; must say [OK] No errors
+composer stan                                   # phpstan level max + strict rules over src, tests, demo, bin; must say [OK] No errors
 composer coverage                               # tests with pcov coverage; fails if src/ line coverage < 100%
 vendor/bin/phpunit tests/Unit                   # one suite
 vendor/bin/phpunit --filter testName            # a single test
@@ -37,9 +37,9 @@ DOCS/               RELEASE-NOTES.md, design spec and plan
 
 ## Request flow
 
-1. **Door** (`src/Talis/Doors/*`, all extend `aDoor`) parses its input into URL parts, a JSON body (`?\stdClass`) and the URI, then `aDoor::dispatch()` runs `(new TalisMain)->begin($parts, $body, $uri)->nextLinkInChain()->render($emitter)`. Every door takes its emitter in the constructor (defaults: `Renderers\HTTP` for HTTP/Rest, `Renderers\Cli` for Cli/CliEmbedded, `Renderers\Log` for Daemon). Bad input gives a 400; `ParamNotFound`/`InvalidParam` give a 400; any other `Throwable` gives a 500. A `render()` that throws must not have sent output yet.
+1. **Door** (`src/Talis/Doors/*`, all extend `aDoor`) parses its input into URL parts, a JSON body (`?\stdClass`) and the URI, then `aDoor::dispatch()` runs `(new TalisMain)->begin($parts, $body, $uri)->nextLinkInChain()->render($emitter)`. Every door takes its emitter in the constructor (defaults: `Renderers\HTTP` for HTTP/Rest, `Renderers\Cli` for Cli/CliEmbedded, `Renderers\Log` for Daemon). Bad input gives a 400; `ParamNotFound`/`InvalidParam` give a 400; any other `Throwable` gives a 500. A last link that emits a Response without a status is logged as an error and sent as a 500. A `render()` that throws must not have sent output yet.
    - `Rest` maps the HTTP method onto the 3rd URI segment: GET→`read`, POST→`create`, PUT→`update`, PATCH→`partialupdate`, DELETE→`delete`, HEAD→`head`, OPTIONS→`options`.
-   - HTTP/Rest skip JSON decoding for form bodies (urlencoded, multipart); the data stays in `$_POST`.
+   - HTTP/Rest leave form bodies (urlencoded, multipart) in `$_POST` and give a null body. Only a JSON object sent as urlencoded (`curl -d`) is decoded.
    - `Cli::gogogo()` returns an exit code (0 ok, 1 error). `Daemon::gogogo(string $rawJson)` takes `{"url": ..., ...}`; the body is the message minus `url`. `SpoolWorker` feeds spool files (`incoming/ → processing/ → done/|failed/`) to the Daemon door.
 2. **TalisMain** creates a new `Context` (`TalisMain::$context`, with `get/set/has`) and a `Response`, asks the router (`TalisMain::$registeredRouter`, default `Router\DefaultRouter`) for the chain head and runs the optional `TalisMain::$registeredInitFunc` closure. A `BadUri` becomes a `Chain\Errors\ApiNotFound` (404) head.
 3. **DefaultRouter**: `/{a}/{b}/{c}` loads `TalisMain::$appPath . "/api/{a}/{b}/{c}.php"` and builds class `\Api\{a}{b}{c}` (case-insensitive). The three segments must match `^[A-Za-z0-9_]+$` and the class must extend `aChainLink`. Extra segments are key/value pairs merged with `$_GET`.
@@ -58,7 +58,8 @@ To stop with an error (or any renderable link) from inside a link, `return $this
 
 - PHP 8.5 only. Every PHP file, including extension-less scripts like `demo/doors/cli/lord_commander`, starts with `declare(strict_types=1);`.
 - Native types on every property, parameter and return. `#[\Override]` on every override and interface method.
-- phpstan level `max` on `src`, `tests`, `demo`. No `ignoreErrors`, no baseline, no `@phpstan-ignore`.
+- phpstan level `max`, bleeding edge and the strict, deprecation and phpunit rules on `src`, `tests`, `demo`, `bin`. A PHP file without a `.php` extension must be listed by name in `phpstan.neon.dist`. No `ignoreErrors`, no baseline, no `@phpstan-ignore`.
+- Tests run in random order and must not depend on each other. To replay a failed order: `vendor/bin/phpunit --random-seed=N`. A skipped test fails the build.
 - 100% line coverage of `src/`. Prefer small overridable seams (`readInput()`, `sendHeader()`, an injected emitter) to `@codeCoverageIgnore`. Any ignore is listed with its reason in `tests/README.md`.
 - **Logging only through `\Talis\TalisMain::logger()->debug/info/warning/error/fatal(...)`.** No global `dbg()`/`info()`/`error()` helpers anywhere. `TalisMain::logger()` falls back to `NullLogger`. Tests use `TalisMain::setLogger(new SpyLogger())` and reset to `NullLogger` in tearDown.
 - `iLogger` keeps its exact methods: `debug(mixed $inp): void` and `info|warning|error|fatal(mixed $inp, bool $full_stack): void`.

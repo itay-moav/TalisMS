@@ -13,9 +13,10 @@ use Talis\TalisMain;
  * Door for web requests. The URI path after the root URI must hold the
  * three route parts, for example /event/repeat/read.
  *
- * Form posts (urlencoded or multipart) are not JSON decoded: the body is
- * null and the data stays in $_POST. Any other non-empty body must be a
- * JSON object, or the request gets a 400.
+ * Form posts (urlencoded or multipart) give a null body and the data stays
+ * in $_POST. Only a JSON object sent as urlencoded, as curl -d does, is
+ * decoded. With any other content type a non-empty body must be a JSON
+ * object, or the request gets a 400.
  */
 class HTTP extends aDoor
 {
@@ -27,6 +28,7 @@ class HTTP extends aDoor
     /**
      * The sub folder the door is served from, e.g. '/talisroot' for
      * example.com/talisroot. '' when served from the domain root.
+     * Never ends with a slash.
      */
     protected string $rootUri = '';
 
@@ -41,8 +43,8 @@ class HTTP extends aDoor
     public function gogogo(string $rootUri): Response
     {
         TalisMain::logger()->debug('Request log starts here');
-        $this->rootUri = $rootUri;
-        TalisMain::logger()->debug("Root URI [{$rootUri}]");
+        $this->rootUri = rtrim($rootUri, '/');
+        TalisMain::logger()->debug("Root URI [{$this->rootUri}]");
 
         $requestParts = $this->getUriFromServer();
         try {
@@ -56,14 +58,20 @@ class HTTP extends aDoor
     /**
      * Strips the root URI and splits the path. The root is stripped only when
      * it is a whole path part: '/api' strips '/api/x' but not '/apiary/x'.
+     * A URI outside the root is used as is.
      *
      * @return list<string>
      */
     protected function getUriFromServer(): array
     {
         $uri = $this->serverValue('REQUEST_URI', '/');
-        if ($this->rootUri !== '' && $this->startsWithRoot($uri)) {
-            $uri = substr($uri, strlen($this->rootUri));
+        if ($this->rootUri !== '') {
+            if ($this->startsWithRoot($uri)) {
+                $uri = substr($uri, strlen($this->rootUri));
+            } else {
+                // Only info: scanners send such requests all day.
+                TalisMain::logger()->info("Request URI [{$uri}] is outside the root URI [{$this->rootUri}]", false);
+            }
         }
         $this->fullUri = $uri;
         return $this->uriParts($uri);
@@ -80,14 +88,36 @@ class HTTP extends aDoor
      */
     protected function getRequestBody(): ?\stdClass
     {
-        if ($this->isFormContentType()) {
+        if ($this->isMultipart()) {
             return null;
         }
 
         $raw = $this->readInput();
+        if ($this->isFormContentType()) {
+            return $this->jsonSentAsForm($raw);
+        }
+
         TalisMain::logger()->debug('Raw input from client');
         TalisMain::logger()->debug($raw);
         return $this->decodeJsonObject($raw);
+    }
+
+    /**
+     * Clients such as curl -d send JSON with the urlencoded content type.
+     * A real form post is never a JSON object, because { is sent as %7B.
+     * Anything that is not a JSON object is left to $_POST.
+     */
+    private function jsonSentAsForm(string $raw): ?\stdClass
+    {
+        if (!str_starts_with(ltrim($raw), '{')) {
+            return null;
+        }
+        $decoded = json_decode($raw);
+        if (!$decoded instanceof \stdClass) {
+            return null;
+        }
+        TalisMain::logger()->info('JSON body sent with a form content type; the client should send application/json', false);
+        return $decoded;
     }
 
     /**
@@ -96,6 +126,11 @@ class HTTP extends aDoor
     protected function readInput(): string
     {
         return (string) file_get_contents('php://input');
+    }
+
+    private function isMultipart(): bool
+    {
+        return str_starts_with(strtolower($this->serverValue('CONTENT_TYPE', '')), 'multipart/form-data');
     }
 
     protected function isFormContentType(): bool

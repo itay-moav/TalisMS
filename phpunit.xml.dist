@@ -6,6 +6,14 @@
          failOnRisky="true"
          failOnDeprecation="true"
          failOnNotice="true"
+         failOnEmptyTestSuite="true"
+         failOnPhpunitDeprecation="true"
+         failOnPhpunitWarning="true"
+         failOnIncomplete="true"
+         failOnSkipped="true"
+         beStrictAboutOutputDuringTests="true"
+         beStrictAboutChangesToGlobalState="true"
+         executionOrder="random"
          colors="true">
     <testsuites>
         <testsuite name="Unit">

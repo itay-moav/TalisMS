@@ -19,7 +19,7 @@ final class SupportSmokeTest extends TestCase
 
         self::assertSame(
             ['level' => 'debug', 'inp' => 'x', 'full_stack' => null],
-            $logger->calls[0],
+            $logger->calls[0] ?? null,
         );
     }
 
