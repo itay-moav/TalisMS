@@ -54,7 +54,7 @@ abstract class aDoor
             $FinalLink->render($catcher);
             return $catcher->last ?? $FinalLink->getResponse();
         } catch (\Talis\Exception\ParamNotFound | \Talis\Exception\InvalidParam $e) {
-            return $this->badInput($e->getMessage());
+            return $this->badInput($e->getMessage(), $e);
         } catch (\Throwable $e) {
             TalisMain::logger()->fatal($e, true);
             $Response = $this->exceptionResponse($e);
@@ -72,11 +72,12 @@ abstract class aDoor
     }
 
     /**
-     * Answers bad input with a 400 without running the chain.
+     * Answers bad input with a 400. Logs one warning: the exception with its
+     * trace when there is one, else the reason.
      */
-    protected function badInput(string $reason): Response
+    protected function badInput(string $reason, ?\Throwable $e = null): Response
     {
-        TalisMain::logger()->warning($reason, false);
+        TalisMain::logger()->warning($e ?? $reason, $e !== null);
         $Response = $this->errorResponse(new Code400(), $reason);
         $this->emitter->emit($Response);
         return $Response;

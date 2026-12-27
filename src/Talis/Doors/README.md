@@ -10,7 +10,8 @@ Every door extends `aDoor`, which holds the shared logic:
 - `dispatch()` runs the chain and renders the last link. It returns the
   `Response` that was sent. It never ends the process.
 - A missing or bad request param (`ParamNotFound`, `InvalidParam`) thrown
-  from the chain becomes a 400 error response.
+  from the chain becomes a 400 error response. The exception is logged
+  once, with `warning()` and its trace.
 - Any other exception is logged with `fatal()` and becomes a 500 error
   response.
 - Bad input (bad JSON, bad base64, no url) gets a 400 error response and

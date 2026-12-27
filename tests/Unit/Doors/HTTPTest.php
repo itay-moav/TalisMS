@@ -316,6 +316,18 @@ final class HTTPTest extends DoorTestCase
         self::assertSame(0, $door->dispatchCalls);
     }
 
+    public function testBrokenJsonLogsOneWarningWithTheText(): void
+    {
+        $door = $this->doorWithBody('application/json', '{n:1}');
+
+        $Response = $door->gogogo('');
+
+        self::assertSame(
+            [['level' => 'warning', 'inp' => $Response->getMessage(), 'full_stack' => false]],
+            $this->problems(),
+        );
+    }
+
     /**
      * @return array<string, array{string}>
      */

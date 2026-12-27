@@ -8,6 +8,8 @@ No old name was removed or changed. This release makes the move from v3 safer.
 
 - **Migration guide.** There is a new part, [Coming from v3](#coming-from-v3). The documented `grep` now also finds files that only use `Corwin`, `Context::resource()` or `$request_parts`.
 - **JSON sent with the form content type is read again.** `curl -d '{"a":1}'` sends `application/x-www-form-urlencoded`. 5.0.0 dropped such a body without a word. The `HTTP` and `Rest` doors now decode it when it is a JSON object, and log one `info` line. Real form posts do not change.
+- **A missing or bad param is logged with its trace.** When a `ParamNotFound` or `InvalidParam` ends the chain, the doors log the exception itself, in one `warning` with `full_stack` true. Before, the log had only the text `Param [x] not found`, so a wrong param name in your own code could not be found. The answer to the client does not change.
+- **Door subclasses:** `aDoor::badInput()` has a new optional second parameter, `?\Throwable $e = null`. If you override `badInput()`, add it.
 
 ## v5.0.0
 
@@ -310,6 +312,7 @@ Check each of these in your app.
 - **`aError` 500 fallback.** `aError` builds the status class `Code{$httpCode}`. If that class does not exist, it logs an error and sends a 500. The default `$httpCode` is 500 (was 0).
 - **`getStatus()` default.** `Response::getStatus()` returns a new `Code500` when no status was set (v4 threw an `Error`). It does not store it. Use `hasStatus()` to check.
 - **`getParamExists()` throws.** `getParamExists()` and `getParamOrFail()` now do the same thing: a missing or null key throws `\Talis\Exception\ParamNotFound` (v4 gave a warning and then a `TypeError`). The doors turn an uncaught `ParamNotFound` into a 400.
+- **Param problems are a `warning` now.** An uncaught `ParamNotFound` or `InvalidParam` used to be a `fatal` log entry and a 500. Now it is a `warning` and a 400, even when the wrong param name is in your own code. Alerts that look only at fatals no longer see these cases.
 - **Array GET params.** `getParamNull()`, `getParamDefault()`, `getParamExists()` and `getParamOrFail()` throw `\Talis\Exception\InvalidParam` when the value is an array or object (for example `?id[]=1`). Scalars are cast to string. The doors turn an uncaught `InvalidParam` into a 400. `getAllGetParams()` returns the values as they are (`array<array-key, mixed>`).
 - **`getBodyParamExists()`** throws `ParamNotFound` for a missing key (v4 returned null with a warning). A key that is present with a null value still returns null.
 - **`getBodyParams()`** casts a JSON array `params` to a `stdClass` (v4 threw a `TypeError`). A scalar `params` value throws `InvalidParam`.
