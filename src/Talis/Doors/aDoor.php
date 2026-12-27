@@ -6,6 +6,7 @@ namespace Talis\Doors;
 
 use Talis\commons\iEmitter;
 use Talis\Message\aStatus;
+use Talis\Message\Renderers\Log;
 use Talis\Message\Response;
 use Talis\Message\Status\Code400;
 use Talis\Message\Status\Code500;
@@ -49,7 +50,13 @@ abstract class aDoor
                 public function emit(Response $message): void
                 {
                     if (!$message->hasStatus()) {
-                        TalisMain::logger()->error("Last link [{$this->linkClass}] set no status, sending a 500", false);
+                        $problem = "Last link [{$this->linkClass}] set no status, sending a 500";
+                        if ($this->emitter instanceof Log) {
+                            // This emitter logs every error response as fatal. One alert is enough.
+                            TalisMain::logger()->info($problem, false);
+                        } else {
+                            TalisMain::logger()->error($problem, false);
+                        }
                         $message->markError();
                         $message->setStatus(new Code500());
                     }
