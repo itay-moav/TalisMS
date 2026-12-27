@@ -8,7 +8,7 @@
 		"middleware"
 	],
 	"require": {
-		"php": ">=8.5"
+		"php": ">=8.5.14"
 	},
 	"autoload": {
 		"psr-4": {
