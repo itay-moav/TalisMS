@@ -37,16 +37,22 @@ abstract class aDoor
         try {
             $FinalLink = (new TalisMain())->begin($requestParts, $body, $fullUri)->nextLinkInChain();
             // Keeps the last emitted Response, so the door returns what was really sent.
-            $catcher = new class ($this->emitter) implements iEmitter {
+            // A Response without a status is a bug in the chain: it is logged and sent as an error.
+            $catcher = new class ($this->emitter, $FinalLink::class) implements iEmitter {
                 public ?Response $last = null;
 
-                public function __construct(private readonly iEmitter $emitter)
+                public function __construct(private readonly iEmitter $emitter, private readonly string $linkClass)
                 {
                 }
 
                 #[\Override]
                 public function emit(Response $message): void
                 {
+                    if (!$message->hasStatus()) {
+                        TalisMain::logger()->error("Last link [{$this->linkClass}] set no status, sending a 500", false);
+                        $message->markError();
+                        $message->setStatus(new Code500());
+                    }
                     $this->emitter->emit($message);
                     $this->last = $message;
                 }

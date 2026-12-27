@@ -121,6 +121,42 @@ final class aDoorTest extends DoorTestCase
         self::assertTrue($problems[0]['full_stack']);
     }
 
+    public function testLastLinkWithoutStatusIsALoggedError500(): void
+    {
+        $Response = $this->door()->callDispatch(self::parts('/fix/ping/nostatus'), null, '/fix/ping/nostatus');
+
+        self::assertSame($Response, $this->emittedOnce());
+        self::assertTrue($Response->hasStatus());
+        self::assertSame(500, self::code($Response));
+        self::assertSame('error', $Response->getBody()->type);
+        self::assertSame(
+            [['level' => 'error', 'inp' => 'Last link [Api\FixPingNostatus] set no status, sending a 500', 'full_stack' => false]],
+            $this->problems(),
+        );
+    }
+
+    public function testLastLinkWithStatusLogsNoProblem(): void
+    {
+        $Response = $this->door()->callDispatch(self::parts('/fix/ping/echo'), null, '/fix/ping/echo');
+
+        self::assertSame(200, self::code($Response));
+        self::assertSame(ResponseType::Response, $Response->getResponseType());
+        self::assertSame([], $this->problems());
+    }
+
+    public function testLinkWithItsOwnOutputIsNotChanged(): void
+    {
+        ob_start();
+        $Response = $this->door()->callDispatch(self::parts('/fix/ping/ownoutput'), null, '/fix/ping/ownoutput');
+        $output = ob_get_clean();
+
+        self::assertSame('own output', $output);
+        self::assertSame([], $this->emitter->emitted);
+        self::assertFalse($Response->hasStatus());
+        self::assertSame(ResponseType::Response, $Response->getResponseType());
+        self::assertSame([], $this->problems());
+    }
+
     public function testRenderThatThrowsEndsAsEmitted500(): void
     {
         ob_start();

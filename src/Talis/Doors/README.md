@@ -14,6 +14,9 @@ Every door extends `aDoor`, which holds the shared logic:
   once, with `warning()` and its trace.
 - Any other exception is logged with `fatal()` and becomes a 500 error
   response.
+- A last link that sends a `Response` without a status is a bug in the
+  chain. The door logs one `error()` with the class of the link and sends a
+  500 error response. A link that writes its own output is left alone.
 - Bad input (bad JSON, bad base64, no url) gets a 400 error response and
   the chain is not run.
 - A `render()` that throws must not have sent headers or output first, so
