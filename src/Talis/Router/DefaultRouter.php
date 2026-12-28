@@ -54,8 +54,18 @@ class DefaultRouter extends aRouter
     public function generateQuery(): array
     {
         $params = [];
-        foreach (array_chunk(array_slice($this->requestParts, 4), 2) as $pair) {
-            $params[$pair[0]] = $pair[1] ?? '';
+        // A plain loop: array_chunk() here needs over 100 times the memory of a long URL full of slashes.
+        $key = '';
+        foreach ($this->requestParts as $i => $part) {
+            if ($i < 4) {
+                continue;
+            }
+            if ($i % 2 === 0) {
+                $key = $part;
+                $params[$key] = '';
+            } else {
+                $params[$key] = $part;
+            }
         }
 
         if ($this->getParams !== []) {
@@ -75,12 +85,29 @@ class DefaultRouter extends aRouter
         if (!file_exists($file)) {
             throw new BadUri($file);
         }
-        require_once $file;
 
         $className = $this->route['className'];
+        if (!$this->isLoadedFrom($className, $file)) {
+            require_once $file;
+        }
+
         if (!class_exists($className, false) || !is_subclass_of($className, aChainLink::class)) {
             throw new BadUri($className);
         }
         return new $className($Request, $Response);
+    }
+
+    /**
+     * True when the class is loaded and came from this same file, maybe under another path.
+     * On a case-insensitive disk /A/b/c and /a/b/c are one file, but require_once would
+     * load it twice. That is a fatal error, which kills a long-running worker.
+     */
+    private function isLoadedFrom(string $className, string $file): bool
+    {
+        if (!class_exists($className, false)) {
+            return false;
+        }
+        $loadedFrom = (string) (new \ReflectionClass($className))->getFileName();
+        return is_file($loadedFrom) && fileinode($loadedFrom) === fileinode($file);
     }
 }

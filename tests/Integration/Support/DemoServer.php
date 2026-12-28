@@ -25,7 +25,10 @@ final class DemoServer
      */
     private $process = null;
 
-    public function __construct()
+    /**
+     * @param list<string> $phpOptions extra options for php, for example ['-d', 'memory_limit=64M']
+     */
+    public function __construct(private readonly array $phpOptions = [])
     {
         $this->repoRoot = dirname(__DIR__, 3);
         $this->varDir = sys_get_temp_dir() . '/talis-integration-server-' . bin2hex(random_bytes(6));
@@ -38,7 +41,7 @@ final class DemoServer
 
         putenv('TALIS_DEMO_VAR=' . $this->varDir);
         $process = proc_open(
-            [PHP_BINARY, '-S', "127.0.0.1:{$this->port}", $router],
+            [PHP_BINARY, ...$this->phpOptions, '-S', "127.0.0.1:{$this->port}", $router],
             [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
             $this->repoRoot,

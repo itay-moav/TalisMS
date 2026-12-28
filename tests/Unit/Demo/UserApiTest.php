@@ -243,6 +243,19 @@ final class UserApiTest extends TestCase
         self::assertSame('User [9] not found', $Response->getMessage());
     }
 
+    /**
+     * The id passes GetFieldUInt but does not fit an int. It must not wrap around to a real user.
+     */
+    public function testIdTooBigForAnIntIs404(): void
+    {
+        $this->call('/demo/user/create', ['name' => 'Ann', 'email' => 'ann@example.com']);
+
+        // 2^64 + 1 is 1 when it wraps around.
+        self::assertStatus(404, $this->call('/demo/user/read/id/18446744073709551617'));
+        self::assertStatus(404, $this->call('/demo/user/delete/id/18446744073709551617'));
+        self::assertStatus(200, $this->call('/demo/user/read/id/1'));
+    }
+
     public function testReadNonNumericIdIs400(): void
     {
         $Response = $this->call('/demo/user/read/id/abc');

@@ -510,4 +510,69 @@ final class SpoolWorkerTest extends DoorTestCase
     {
         self::assertNull($this->worker()->realReadFile($this->dir . '/missing'));
     }
+
+    public function testOddFileNamesAreHandled(): void
+    {
+        $names = ['a b.json', '[x].json', "line\nbreak.json", '-rf.json', 'ünï.json', '*.json', '$(id).json'];
+        foreach ($names as $name) {
+            $this->drop($name, self::OK);
+        }
+
+        self::assertSame(count($names), $this->worker()->runOnce());
+
+        sort($names);
+        self::assertSame($names, $this->filesIn(SpoolWorker::DONE));
+    }
+
+    public function testFolderAndDeadLinkNamedJsonGoToFailed(): void
+    {
+        $worker = $this->worker();
+        $worker->runOnce();
+        mkdir($this->dir . '/incoming/a-folder.json');
+        symlink($this->dir . '/nowhere', $this->dir . '/incoming/b-link.json');
+        $this->drop('c-good.json', self::OK);
+
+        self::assertSame(3, $worker->runOnce());
+
+        self::assertSame(['a-folder.json', 'b-link.json'], $this->filesIn(SpoolWorker::FAILED));
+        self::assertSame(['c-good.json'], $this->filesIn(SpoolWorker::DONE));
+    }
+
+    /**
+     * glob() reads [1] as a wildcard, so the worker used to see no files at all.
+     */
+    public function testSpoolFolderWithWildcardCharsInItsName(): void
+    {
+        $this->dir .= '/spool[1]*?';
+        mkdir($this->dir);
+        try {
+            $this->drop('a.json', self::OK);
+            $this->drop('old.json', self::OK, SpoolWorker::PROCESSING);
+            $worker = $this->worker();
+            $worker->onSleep = static function () use ($worker): void {
+                $worker->stop();
+            };
+
+            $worker->run();
+
+            self::assertSame(['a.json'], $this->filesIn(SpoolWorker::DONE));
+            self::assertCount(1, $this->logged('warning'));
+        } finally {
+            $this->dir = dirname($this->dir);
+        }
+    }
+
+    public function testHostileFilesDoNotStopTheGoodOnes(): void
+    {
+        $this->drop('1.json', '{"url":"/fix/ping/echo","a":' . str_repeat('[', 100_000));
+        $this->drop('2.json', self::OK);
+        $this->drop('3.json', '{"url":"' . str_repeat('/', 100_000) . '"}');
+        $this->drop('4.json', str_repeat("\0", 100_000));
+        $this->drop('5.json', self::OK);
+
+        self::assertSame(5, $this->worker()->runOnce());
+
+        self::assertSame(['1.json', '3.json', '4.json'], $this->filesIn(SpoolWorker::FAILED));
+        self::assertSame(['2.json', '5.json'], $this->filesIn(SpoolWorker::DONE));
+    }
 }

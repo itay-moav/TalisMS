@@ -1,5 +1,13 @@
 # TalisMS release notes
 
+## Unreleased
+
+### Fixed
+
+- **A URL that differs only in case no longer kills a long-running worker.** On a case-insensitive disk (macOS, Windows), a message for `/A/b/c` after one for `/a/b/c` loaded the same file twice. PHP stopped with `Cannot redeclare class`, which can not be caught.
+- **A long URL full of slashes needs far less memory.** `DefaultRouter` used about 130 MB to read the params of a 1 MB URL.
+- **`SpoolWorker` works when the spool path has `[`, `]`, `*`, `?` or `\` in it.** Before, it never saw any file and logged nothing.
+
 ## v5.1.0
 
 No old name was removed or changed. This release makes the move from v3 safer.

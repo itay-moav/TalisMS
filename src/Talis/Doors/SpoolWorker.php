@@ -111,6 +111,14 @@ class SpoolWorker
         return rtrim($this->spoolDir, '/') . '/' . $folder;
     }
 
+    /**
+     * path() with the glob wildcards escaped, so a spool folder such as /var/spool[1] works.
+     */
+    private function globPath(string $folder): string
+    {
+        return addcslashes($this->path($folder), '\\*?[]');
+    }
+
     protected function ensureLayout(): void
     {
         foreach ([self::INCOMING, self::PROCESSING, self::DONE, self::FAILED] as $folder) {
@@ -129,7 +137,7 @@ class SpoolWorker
      */
     protected function listIncoming(): array
     {
-        $files = glob($this->path(self::INCOMING) . '/*.json') ?: [];
+        $files = glob($this->globPath(self::INCOMING) . '/*.json') ?: [];
         sort($files);
         return $files;
     }
@@ -229,7 +237,7 @@ class SpoolWorker
      */
     private function warnAboutLeftovers(): void
     {
-        $leftovers = glob($this->path(self::PROCESSING) . '/*');
+        $leftovers = glob($this->globPath(self::PROCESSING) . '/*');
         $count = $leftovers === false ? 0 : count($leftovers);
         if ($count > 0) {
             TalisMain::logger()->warning(
